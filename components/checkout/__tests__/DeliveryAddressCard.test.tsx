@@ -3,6 +3,8 @@ import { render, screen } from "@testing-library/react";
 import DeliveryAddressCard from "../DeliveryAddressCard";
 import { ADDRESS_REQUIRED_MESSAGE } from "../checkoutUtils";
 import type { Address } from "@/redux/slices/userSlice";
+import { StoreCurrencyProvider } from "@/components/shared/StoreCurrency";
+import { StoreTimeZoneProvider } from "@/components/shared/StoreDate";
 
 const ADDRESS = {
     _id: "a1",
@@ -54,5 +56,27 @@ describe("DeliveryAddressCard - not serviceable", () => {
         renderCard({ addresses: [uae], selected: uae, notServiceable: true });
         expect(screen.getByText(/We don't deliver to this area yet/)).toBeInTheDocument();
         expect(screen.queryByText(/pincode/i)).not.toBeInTheDocument();
+    });
+});
+
+describe("DeliveryAddressCard - estimated delivery", () => {
+    // 21:30 UTC on 2 Dec is 3 Dec in Dubai; the courier's estimate shows as the store's date.
+    const renderIn = (timeZone: string | null, tatInfo: string) =>
+        render(
+            <StoreCurrencyProvider currency="AED">
+                <StoreTimeZoneProvider timeZone={timeZone}>
+                    <DeliveryAddressCard addresses={[ADDRESS]} selected={ADDRESS} onChange={vi.fn()} onAdd={vi.fn()} tatInfo={tatInfo} />
+                </StoreTimeZoneProvider>
+            </StoreCurrencyProvider>
+        );
+
+    it("shows the store's date instead of the raw timestamp", () => {
+        renderIn("Asia/Dubai", "2026-12-02T21:30:00.000Z");
+        expect(screen.getByText("Estimated delivery: 3 Dec 2026")).toBeInTheDocument();
+    });
+
+    it("keeps text it can't read as a date", () => {
+        renderIn(null, "3-5 days");
+        expect(screen.getByText("Estimated delivery: 3-5 days")).toBeInTheDocument();
     });
 });

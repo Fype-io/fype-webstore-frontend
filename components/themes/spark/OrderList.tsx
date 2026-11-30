@@ -6,6 +6,7 @@ import { ChevronRight } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { fetchOrders } from "@/redux/slices/userSlice";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
+import { useStoreDate } from "@/components/shared/StoreDate";
 import { formatPrice } from "@/lib/currency";
 import { orderHref } from "@/lib/order-url";
 import { orderStatusLabel, orderStatusTone, type OrderStatusTone } from "@/lib/order-status";
@@ -29,6 +30,7 @@ const statusBadgeClass = (status: string) => BADGE_CLASS[orderStatusTone(status)
 
 export default function OrderList({ storeId }: OrderListProps) {
     const { currency } = useStoreCurrency();
+    const { formatDate } = useStoreDate();
     const dispatch = useAppDispatch();
     const { orders, ordersLoading, ordersPagination } = useAppSelector((state) => state.user);
     const [page, setPage] = useState(1);
@@ -73,7 +75,7 @@ export default function OrderList({ storeId }: OrderListProps) {
                                     <div>
                                         <div className="text-gray-400 text-[10px] md:text-xs font-bold tracking-wider uppercase mb-1">Order Placed</div>
                                         <div className="font-medium text-xs md:text-sm">
-                                            {new Date(order.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                                            {formatDate(order.createdAt)}
                                         </div>
                                     </div>
                                     <div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { useStoreDate } from "@/components/shared/StoreDate";
 import { fetchTrackingDetails, clearTrackingError } from "@/redux/slices/userSlice";
 import { orderStatusLabel, trackingProgress, TRACKING_STEPS, type OrderStatusTone } from "@/lib/order-status";
 
@@ -36,6 +37,7 @@ interface OrderTrackingProps {
 export default function OrderTracking({ storeId, trackingNumber, isOrderNumber = false, provider, orderStatus, onClose }: OrderTrackingProps) {
     const dispatch = useAppDispatch();
     const { trackingData, trackingLoading, trackingError } = useAppSelector((state) => state.user);
+    const { formatDateTime } = useStoreDate();
 
     useEffect(() => {
         document.body.style.overflow = "hidden";
@@ -102,7 +104,7 @@ export default function OrderTracking({ storeId, trackingNumber, isOrderNumber =
                                     <div>
                                         <h4 className={`text-sm font-semibold tracking-tight ${idx === 0 ? "text-gray-900" : "text-gray-400"}`}>{event.status}</h4>
                                         <p className="text-[11px] text-gray-400 mt-1 font-medium">
-                                            {new Date(event.timestamp).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                                            {formatDateTime(event.timestamp)}
                                             {event.location && ` • ${event.location}`}
                                         </p>
                                         {event.description && event.description !== event.status && <p className="text-[10px] text-gray-400 mt-1 italic leading-relaxed">{event.description}</p>}

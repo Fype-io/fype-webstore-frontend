@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StoreYear } from "@/components/shared/StoreDate";
 import type { FooterCustomization, NavbarCustomization, Page } from "@/types/storefront";
 
 interface FooterProps {
@@ -139,7 +140,7 @@ export default function Footer({ footer, navbar, footerText, shopName, footerPag
 
                 <div className="border-t border-white/10 mt-12 pt-8 text-center text-white/60 text-sm">
                     <p>
-                        © {new Date().getFullYear()} {brandName} powered by Fype. All rights reserved.
+                        © <StoreYear /> {brandName} powered by Fype. All rights reserved.
                     </p>
                 </div>
             </div>

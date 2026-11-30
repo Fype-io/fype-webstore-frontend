@@ -104,6 +104,8 @@ export interface ShopIdentity {
     settings?: {
         // The store's currency (INR/USD/AED); null when the store hasn't set one.
         currency?: string | null;
+        // The store's timezone (IANA, e.g. "Asia/Dubai"); dates show in it. Missing from an older API.
+        timezone?: string | null;
         tax?: TaxSettings;
         marketing?: {
             metaPixel?: { enabled?: boolean; pixelId?: string };

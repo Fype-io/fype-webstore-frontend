@@ -9,6 +9,7 @@ import { isSignedOutSession, getAuthToken } from "@/lib/client-api";
 import { fetchUserProfile, fetchCart, fetchGuestCart, fetchWishlist, markAuthChecked } from "@/redux/slices/userSlice";
 import { isEditorPreview } from "@/lib/editor-preview";
 import { StoreCurrencyProvider } from "./StoreCurrency";
+import { StoreTimeZoneProvider } from "./StoreDate";
 import CompleteProfileModal from "./CompleteProfileModal";
 
 function AuthBootstrap({ storeId }: { storeId: string }) {
@@ -77,10 +78,12 @@ interface ProvidersProps {
     storeId?: string;
     /** The store's currency (public settings `currency`); prices show in it. */
     currency?: string | null;
+    /** The store's timezone (public settings `timezone`); dates show in it. */
+    timeZone?: string | null;
     children: React.ReactNode;
 }
 
-export default function Providers({ storeId, currency, children }: ProvidersProps) {
+export default function Providers({ storeId, currency, timeZone, children }: ProvidersProps) {
     const [store] = useState(() => makeStore());
 
     useEffect(() => {
@@ -91,7 +94,9 @@ export default function Providers({ storeId, currency, children }: ProvidersProp
         <Provider store={store}>
             {storeId && <AuthBootstrap storeId={storeId} />}
             {storeId && <CustomerSessionHydrate storeId={storeId} />}
-            <StoreCurrencyProvider currency={currency}>{children}</StoreCurrencyProvider>
+            <StoreCurrencyProvider currency={currency}>
+                <StoreTimeZoneProvider timeZone={timeZone}>{children}</StoreTimeZoneProvider>
+            </StoreCurrencyProvider>
             {storeId && <CompleteProfilePrompt storeId={storeId} />}
         </Provider>
     );

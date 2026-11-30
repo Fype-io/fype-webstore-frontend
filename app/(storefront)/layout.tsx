@@ -94,7 +94,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
             {editorPreview && (
                 <span id={EDITOR_PREVIEW_MARKER_ID} data-verified="1" data-admin-origins={editorAdminOrigins.join(" ")} hidden />
             )}
-            <Providers storeId={shop?.shopId} currency={shop?.settings?.currency}>
+            <Providers storeId={shop?.shopId} currency={shop?.settings?.currency} timeZone={shop?.settings?.timezone}>
                 <EditorPreviewNavigationLock />
                 <ThemeLayout shopName={shop?.shopName} storeId={shop?.shopId}>
                     {children}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { fetchOrders } from "@/redux/slices/userSlice";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
+import { useStoreDate } from "@/components/shared/StoreDate";
 import { currencyLocale, currencyPrefix } from "@/lib/currency";
 import { orderHref } from "@/lib/order-url";
 import { orderStatusLabel, orderStatusTone, type OrderStatusTone } from "@/lib/order-status";
@@ -28,6 +29,7 @@ const statusBadgeClass = (status: string) => BADGE_CLASS[orderStatusTone(status)
 
 export default function OrderList({ storeId }: OrderListProps) {
     const { currency } = useStoreCurrency();
+    const { formatDate } = useStoreDate();
     const dispatch = useAppDispatch();
     const { orders, ordersLoading, ordersPagination } = useAppSelector((state) => state.user);
     const [page, setPage] = useState(1);
@@ -79,7 +81,7 @@ export default function OrderList({ storeId }: OrderListProps) {
                                     </span>
                                 </div>
                                 <p className="text-xs text-gray-400 font-medium tracking-wide mt-1">
-                                    Placed on {new Date(order.createdAt).toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })}
+                                    Placed on {formatDate(order.createdAt)}
                                 </p>
                             </div>
                             <div className="text-left sm:text-right">

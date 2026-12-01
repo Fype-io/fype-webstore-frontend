@@ -3,6 +3,7 @@
 import type { Address } from "@/redux/slices/userSlice";
 import { addressDetails, addressDisplayName, addressTypeLabel } from "./checkoutUtils";
 import { MapPin } from "lucide-react";
+import { useStoreDate } from "@/components/shared/StoreDate";
 
 interface DeliveryAddressCardProps {
     addresses: Address[];
@@ -25,6 +26,8 @@ export default function DeliveryAddressCard({
     error,
 }: DeliveryAddressCardProps) {
     const showError = !!error && !selected;
+    // The courier's estimate is an instant; shown as the store's date ("3 Dec 2026").
+    const { formatDate } = useStoreDate();
     return (
         <section
             className={`bg-white rounded-2xl border shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-4 sm:p-5 flex flex-col gap-4 sm:gap-5 transition-colors ${
@@ -71,7 +74,7 @@ export default function DeliveryAddressCard({
                         </span>
                     </div>
                     <p className="text-[14px] text-gray-500 leading-relaxed font-medium">{addressDetails(selected)}</p>
-                    {tatInfo && <p className="text-[13px] text-gray-600 font-medium mt-1">Estimated delivery: {tatInfo}</p>}
+                    {tatInfo && <p className="text-[13px] text-gray-600 font-medium mt-1">Estimated delivery: {formatDate(tatInfo) || tatInfo}</p>}
                     {notServiceable && (
                         <div className="mt-3 bg-red-50 border border-red-100 rounded-lg p-3">
                             <p className="text-xs text-red-600 font-medium">

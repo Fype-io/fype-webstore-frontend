@@ -2,6 +2,7 @@
 
 import type { SparkFooterBlock, SparkFooterSettings, SparkThemeSettingsSocialMedia } from "../sparkConfig";
 import { sanitizeRichText } from "@/lib/sanitizeRichText";
+import { StoreYear } from "@/components/shared/StoreDate";
 
 interface FooterProps {
     settings: SparkFooterSettings;
@@ -201,7 +202,7 @@ export default function Footer({
                 <hr className="border-t border-current opacity-20 mb-8" />
                 <div className="flex items-center justify-between gap-6 text-sm opacity-80 flex-col md:flex-row">
                     <p>
-                        Copyright © {new Date().getFullYear()} {brandName}.{" "}
+                        Copyright © <StoreYear /> {brandName}.{" "}
                         <a href="https://www.fype.io" target="_blank" rel="noopener noreferrer" className="hover:opacity-70 transition-opacity">
                             Powered by Fype
                         </a>

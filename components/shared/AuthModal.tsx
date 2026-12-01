@@ -10,8 +10,16 @@ import { AlertCircle, ArrowLeft, CheckCircle2, Mail, Phone, Send, X } from "luci
 import { PhoneInput } from "@/components/checkout/ui/PhoneInput";
 import { fillOtp } from "@/components/shared/otpInput";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { sendOTP, verifyOTP, clearAuthError, getPlatform } from "@/redux/slices/userSlice";
+import {
+    sendOTP,
+    verifyOTP,
+    completeSignup,
+    clearAuthError,
+    getPlatform,
+    type SignedInWith,
+} from "@/redux/slices/userSlice";
 import { isEditorPreview } from "@/lib/editor-preview";
+import SignupDetailsForm, { type SignupDetails } from "@/components/shared/SignupDetailsForm";
 
 interface AuthModalProps {
     isOpen: boolean;
@@ -21,7 +29,9 @@ interface AuthModalProps {
     platformName?: string;
 }
 
-type Step = "selection" | "input" | "otp" | "success";
+// "signup": a new shopper's code checked out, but nothing is saved until they give
+// their details here - the account is created and signed in only then.
+type Step = "selection" | "input" | "otp" | "signup" | "success";
 type Method = "email" | "phone";
 type Channel = "email" | "whatsapp" | "sms";
 
@@ -59,6 +69,8 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
     const [localError, setLocalError] = useState("");
     const [resendCooldown, setResendCooldown] = useState(0);
     const [attemptsLeft, setAttemptsLeft] = useState<number | null>(null);
+    // Kept in memory only: a reload or closing this means entering a sign-in code again.
+    const [signup, setSignup] = useState<{ token: string; signedInWith: SignedInWith } | null>(null);
 
     const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
     const verifyingRef = useRef(false);
@@ -80,6 +92,7 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
         setLocalError("");
         setResendCooldown(0);
         setAttemptsLeft(null);
+        setSignup(null);
         verifyingRef.current = false;
     };
 
@@ -106,7 +119,7 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
     const [prevAuthChannels, setPrevAuthChannels] = useState(authChannels);
     if (authChannels !== prevAuthChannels) {
         setPrevAuthChannels(authChannels);
-        if (isOpen && step !== "otp" && step !== "success") {
+        if (isOpen && step !== "otp" && step !== "signup" && step !== "success") {
             const next = initialStepForChannels();
             setStep(next.step);
             setMethod(next.method);
@@ -167,9 +180,10 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
             } else {
                 onClose();
             }
-        } else if (step === "otp") {
+        } else if (step === "otp" || step === "signup") {
             setStep("input");
             setOtp(["", "", "", ""]);
+            setSignup(null);
             verifyingRef.current = false;
         }
     };
@@ -215,7 +229,12 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
             };
             if (method === "email") payload.email = email;
             else payload.phoneNumber = phone.replace(/\s/g, "");
-            await dispatch(verifyOTP(payload)).unwrap();
+            const result = await dispatch(verifyOTP(payload)).unwrap();
+            if (result.kind === "signup") {
+                setSignup({ token: result.signupToken, signedInWith: result.signedInWith });
+                setStep("signup");
+                verifyingRef.current = false;
+            }
         } catch (err: unknown) {
             const message = typeof err === "string" ? err : "Couldn't verify the OTP. Please try again.";
             setLocalError(message);
@@ -232,6 +251,17 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
                     setResendCooldown(300);
                 }, 2000);
             }
+        }
+    };
+
+    const handleSignup = async (details: SignupDetails) => {
+        if (!storeId || !signup) return;
+        setLocalError("");
+        try {
+            // Signed in now: the isAuthenticated effect moves on to "success".
+            await dispatch(completeSignup({ storeId, signupToken: signup.token, details })).unwrap();
+        } catch (err: unknown) {
+            setLocalError(typeof err === "string" ? err : "Couldn't finish signing you up. Please try again.");
         }
     };
 
@@ -282,6 +312,7 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
     };
 
     const canSend = method === "email" ? isEmailValid : isPhoneValid;
+    // The signup step has "Change" on the locked email/phone instead of the back arrow.
     const showBack = step === "input" || step === "otp";
 
     const subtitle =
@@ -291,13 +322,21 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
               ? `via ${method}`
               : step === "otp"
                 ? "Verification Code"
-                : "";
+                : step === "signup"
+                  ? "Complete your profile"
+                  : "";
+
+    // Once the code checks out, a new shopper can't close this without giving a name and
+    // phone: no close button and no click-outside. "Change" is the only way back (to the
+    // email/phone input, where nothing has been saved and closing is allowed again).
+    const canClose = step !== "signup" && step !== "success";
 
     return (
         <div
+            data-testid="auth-modal-backdrop"
             className="fixed inset-0 z-[70] flex flex-col sm:flex-row items-end sm:items-center justify-center font-sans bg-black/40 sm:p-4"
             onClick={(e) => {
-                if (e.target === e.currentTarget && !authLoading) onClose();
+                if (e.target === e.currentTarget && !authLoading && canClose) onClose();
             }}
         >
             <div className="bg-white w-full sm:max-w-[440px] rounded-t-[32px] sm:rounded-2xl shadow-2xl z-10 relative flex flex-col mt-auto sm:mt-0 max-h-[95vh] overflow-visible">
@@ -324,9 +363,10 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
                             )}
                         </div>
                     </div>
-                    {step !== "success" && (
+                    {canClose && (
                         <button
                             type="button"
+                            aria-label="Close"
                             onClick={onClose}
                             disabled={authLoading}
                             className="text-gray-400 hover:text-gray-700 transition-colors p-1 -mt-1 -mr-1"
@@ -488,6 +528,29 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
                                     {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : "Resend OTP"}
                                 </button>
                             </div>
+                        </div>
+                    )}
+
+                    {step === "signup" && signup && (
+                        <div className="flex-1 flex flex-col">
+                            <SignupDetailsForm
+                                email={
+                                    signup.signedInWith.channel === "email"
+                                        ? { mode: "locked", value: signup.signedInWith.email ?? email }
+                                        : { mode: "ask" }
+                                }
+                                phone={
+                                    signup.signedInWith.channel === "email"
+                                        ? { mode: "ask" }
+                                        : { mode: "locked", value: signup.signedInWith.phone ?? phone.replace(/\s/g, "") }
+                                }
+                                onChangeSignIn={handleBack}
+                                busy={authLoading}
+                                error={displayError || undefined}
+                                submitLabel="Complete Profile"
+                                busyLabel="Saving..."
+                                onSubmit={handleSignup}
+                            />
                         </div>
                     )}
 

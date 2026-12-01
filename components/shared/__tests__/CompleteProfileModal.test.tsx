@@ -9,6 +9,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const postApi = vi.fn();
 const getApi = vi.fn();
+const clearGuestId = vi.fn();
 const auth = { token: "tok" as string | null, signedOut: false };
 const editorPreview = { on: false };
 const refresh = vi.fn();
@@ -23,7 +24,7 @@ vi.mock("@/lib/client-api", async (importOriginal) => ({
     clearAuthToken: vi.fn(),
     markSignedOut: vi.fn(),
     clearSignedOutSession: vi.fn(),
-    clearGuestId: vi.fn(),
+    clearGuestId: () => clearGuestId(),
     getApiErrorMessage: (_e: unknown, fallback: string) => fallback,
 }));
 vi.mock("@/lib/tracking-api", () => ({ trackShipment: vi.fn() }));
@@ -60,6 +61,7 @@ const saveButton = () => screen.getByRole("button", { name: "Save" });
 beforeEach(() => {
     postApi.mockReset();
     getApi.mockReset();
+    clearGuestId.mockReset();
     refresh.mockReset();
     auth.token = "tok";
     auth.signedOut = false;
@@ -116,21 +118,27 @@ describe("the popup", () => {
         expect(dialog()).toBeInTheDocument();
     });
 
-    it("saves the name with the phone left empty, and goes away", async () => {
+    it("for an email sign-in, requires the phone, then saves and goes away", async () => {
         mockApi(customer());
         postApi.mockResolvedValue({ data: { success: true, data: { customer: customer({ firstName: "Ameer", lastName: "Ali" }) } } });
         renderSite();
         await screen.findByRole("dialog", { name: "Complete your profile" });
+        expect(screen.getByText("Add your name and phone number to finish setting up your account.")).toBeInTheDocument();
+        expect(screen.queryByText(/\(optional\)/)).not.toBeInTheDocument();
 
         expect(saveButton()).toBeDisabled();
         fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "  Ameer   Ali " } });
-        expect(saveButton()).toBeEnabled();
+        expect(saveButton()).toBeDisabled(); // no phone yet
+        fireEvent.change(screen.getByPlaceholderText("00000 00000"), { target: { value: "98765" } });
+        expect(saveButton()).toBeDisabled(); // not a valid number
+        fireEvent.change(screen.getByPlaceholderText("00000 00000"), { target: { value: "9876543210" } });
+        await waitFor(() => expect(saveButton()).toBeEnabled());
         fireEvent.click(saveButton());
 
         await waitFor(() => expect(dialog()).not.toBeInTheDocument());
         const [url, body] = postApi.mock.calls.find(([u]) => String(u).endsWith("/complete-registration"))!;
         expect(url).toBe(`/customer/${STORE}/complete-registration`);
-        expect(body).toEqual({ firstName: "Ameer", lastName: "Ali", email: "" });
+        expect(body).toEqual({ firstName: "Ameer", lastName: "Ali", email: "", phone: "+919876543210" });
     });
 
     it("for a phone sign-in, the email is optional but must be valid when typed", async () => {
@@ -182,14 +190,15 @@ describe("the popup", () => {
 });
 
 describe("signing in", () => {
-    it("a new customer's sign-in closes the login popup, then asks for the name", async () => {
+    const SIGNUP_TOKEN = "s".repeat(43);
+
+    async function signInWithEmailCode(verifyResponse: Record<string, unknown>, completeResponse?: Record<string, unknown>) {
         auth.token = null;
         mockApi(null);
         postApi.mockImplementation(async (url: string) => {
             if (url.endsWith("/login/initiate")) return { data: { success: true, data: { attemptsLeft: 3 } } };
-            if (url.endsWith("/login/verify")) {
-                return { data: { success: true, data: { customer: customer(), isNew: true, requiresRegistration: true } } };
-            }
+            if (url.endsWith("/login/verify")) return { data: { success: true, data: verifyResponse } };
+            if (url.endsWith("/signup/complete")) return { data: completeResponse };
             return { data: { success: true } };
         });
         const onClose = vi.fn();
@@ -200,10 +209,138 @@ describe("signing in", () => {
         await screen.findByText(/Enter the 4-digit code/i);
         const boxes = screen.getAllByRole("textbox") as HTMLInputElement[];
         ["1", "2", "3", "4"].forEach((d, i) => fireEvent.change(boxes[i]!, { target: { value: d } }));
+        return onClose;
+    }
 
-        expect(await screen.findByRole("dialog", { name: "Complete your profile" })).toBeInTheDocument();
-        expect(screen.queryByPlaceholderText("Enter your full name")).toBeInTheDocument(); // the popup's field, once
-        expect(screen.getAllByPlaceholderText("Enter your full name")).toHaveLength(1);
+    it("an existing customer is signed straight in", async () => {
+        const onClose = await signInWithEmailCode({
+            customer: customer({ firstName: "Ameer" }), isNew: false, requiresRegistration: false, token: "jwt",
+        });
+
         await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 3000 });
+        expect(screen.queryByRole("button", { name: "Complete Profile" })).not.toBeInTheDocument();
+        expect(clearGuestId).toHaveBeenCalled();
+        expect(dialog()).not.toBeInTheDocument();
+    });
+
+    it("a new customer finishes signing up in the login popup; the account is created only then", async () => {
+        const onClose = await signInWithEmailCode(
+            { requiresSignup: true, signupToken: SIGNUP_TOKEN, signedInWith: { channel: "email", email: "shopper@example.com" } },
+            { success: true, data: { customer: customer({ firstName: "Ameer", lastName: "Ali", phone: "+971501234567" }), isNew: true, token: "jwt" } }
+        );
+
+        const create = await screen.findByRole("button", { name: "Complete Profile" });
+        // The email they signed in with: filled in and locked (Fype-Generic-UI's profile step).
+        const lockedEmail = screen.getByLabelText(/Email Address/) as HTMLInputElement;
+        expect(lockedEmail.value).toBe("shopper@example.com");
+        expect(lockedEmail).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument();
+        // Not signed in yet: the guest cart stays, and no "Complete your profile" popup.
+        expect(clearGuestId).not.toHaveBeenCalled();
+        expect(dialog()).not.toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "Ameer Ali" } });
+        expect(create).toBeDisabled(); // phone required
+        fireEvent.change(screen.getByPlaceholderText("00000 00000"), { target: { value: "9876543210" } });
+        await waitFor(() => expect(create).toBeEnabled());
+        fireEvent.click(create);
+
+        await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 3000 });
+        const [url, body] = postApi.mock.calls.find(([u]) => String(u).endsWith("/signup/complete"))!;
+        expect(url).toBe(`/customer/${STORE}/signup/complete`);
+        expect(body).toEqual({ signupToken: SIGNUP_TOKEN, firstName: "Ameer", lastName: "Ali", email: "", phone: "+919876543210" });
+        expect(clearGuestId).toHaveBeenCalled();
+        expect(dialog()).not.toBeInTheDocument();
+    });
+
+    it("shows the backend's refusal and keeps the form", async () => {
+        const onClose = await signInWithEmailCode(
+            { requiresSignup: true, signupToken: SIGNUP_TOKEN, signedInWith: { channel: "email", email: "shopper@example.com" } },
+            { success: false, message: "This phone number is already linked to another account" }
+        );
+
+        const create = await screen.findByRole("button", { name: "Complete Profile" });
+        fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "Ameer" } });
+        fireEvent.change(screen.getByPlaceholderText("00000 00000"), { target: { value: "9876543210" } });
+        await waitFor(() => expect(create).toBeEnabled());
+        fireEvent.click(create);
+
+        expect(await screen.findByText("This phone number is already linked to another account")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Complete Profile" })).toBeEnabled();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(clearGuestId).not.toHaveBeenCalled();
+    });
+
+    it("can't be closed without a name and phone: no close button, clicking outside does nothing", async () => {
+        const onClose = await signInWithEmailCode(
+            { requiresSignup: true, signupToken: SIGNUP_TOKEN, signedInWith: { channel: "email", email: "shopper@example.com" } }
+        );
+
+        await screen.findByRole("button", { name: "Complete Profile" });
+        expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByTestId("auth-modal-backdrop"));
+        expect(onClose).not.toHaveBeenCalled();
+        expect(screen.getByRole("button", { name: "Complete Profile" })).toBeInTheDocument();
+    });
+
+    it("Change goes back to entering the email, where it can be closed again; nothing is saved", async () => {
+        const onClose = await signInWithEmailCode(
+            { requiresSignup: true, signupToken: SIGNUP_TOKEN, signedInWith: { channel: "email", email: "shopper@example.com" } }
+        );
+
+        fireEvent.click(await screen.findByRole("button", { name: "Change" }));
+
+        expect(await screen.findByPlaceholderText("Enter your email address")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Complete Profile" })).not.toBeInTheDocument();
+        expect(postApi.mock.calls.some(([u]) => String(u).endsWith("/signup/complete"))).toBe(false);
+        fireEvent.click(screen.getByRole("button", { name: "Close" }));
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it("after a phone sign-in, the phone is locked and the email is optional", async () => {
+        auth.token = null;
+        mockApi(null);
+        const baseGet = getApi.getMockImplementation()!;
+        getApi.mockImplementation(async (url: string, ...rest: unknown[]) =>
+            url.includes("/platform") || url.includes("/authentication/channel")
+                ? { data: { success: true, data: { channels: ["email", "whatsapp"] } } }
+                : baseGet(url, ...rest)
+        );
+        postApi.mockImplementation(async (url: string) => {
+            if (url.endsWith("/login/initiate")) return { data: { success: true, data: { attemptsLeft: 3 } } };
+            if (url.endsWith("/login/verify")) {
+                return { data: { success: true, data: {
+                    requiresSignup: true, signupToken: SIGNUP_TOKEN, signedInWith: { channel: "whatsapp", phone: "+919876543210" },
+                } } };
+            }
+            if (url.endsWith("/signup/complete")) {
+                return { data: { success: true, data: { customer: customer({ firstName: "Ravi", phone: "+919876543210", email: undefined }), isNew: true, token: "jwt" } } };
+            }
+            return { data: { success: true } };
+        });
+        const onClose = vi.fn();
+        renderSite(<AuthModal isOpen onClose={onClose} storeId={STORE} shopName="Shop" />);
+
+        fireEvent.click(await screen.findByRole("button", { name: /Phone Number/ }));
+        fireEvent.change(screen.getByPlaceholderText("00000 00000"), { target: { value: "9876543210" } });
+        const send = screen.getByRole("button", { name: /send otp/i });
+        await waitFor(() => expect(send).toBeEnabled());
+        fireEvent.click(send);
+        await screen.findByText(/Enter the 4-digit code/i);
+        const boxes = screen.getAllByRole("textbox") as HTMLInputElement[];
+        ["1", "2", "3", "4"].forEach((d, i) => fireEvent.change(boxes[i]!, { target: { value: d } }));
+
+        const complete = await screen.findByRole("button", { name: "Complete Profile" });
+        expect(screen.getByText(/\(optional\)/)).toBeInTheDocument();
+        expect((screen.getByLabelText(/Email Address/) as HTMLInputElement).disabled).toBe(false);
+        expect(screen.getByRole("button", { name: "Change" })).toBeInTheDocument(); // on the locked phone
+
+        fireEvent.change(screen.getByLabelText("Full Name"), { target: { value: "Ravi" } });
+        expect(complete).toBeEnabled(); // no email needed
+        fireEvent.click(complete);
+
+        await waitFor(() => expect(onClose).toHaveBeenCalled(), { timeout: 3000 });
+        const [, body] = postApi.mock.calls.find(([u]) => String(u).endsWith("/signup/complete"))!;
+        expect(body).toEqual({ signupToken: SIGNUP_TOKEN, firstName: "Ravi", lastName: "", email: "" });
     });
 });

@@ -33,6 +33,48 @@ export interface User {
     isNew?: boolean;
 }
 
+/** login/verify for an existing customer, and signup/complete: the shopper is signed in. */
+interface LoginResponse {
+    customer: User;
+    isNew: boolean;
+    requiresRegistration: boolean;
+    token?: string;
+}
+
+/** login/verify for a new shopper: nothing saved yet, finish with signup/complete. */
+interface SignupRequiredResponse {
+    requiresSignup: true;
+    signupToken: string;
+    expiresAt: string;
+    signedInWith: SignedInWith;
+}
+
+export interface SignedInWith {
+    channel: "email" | "whatsapp" | "sms";
+    email?: string;
+    phone?: string;
+}
+
+/** What every successful sign-in does once the backend has issued a token. */
+function applyLogin(token: string | undefined) {
+    clearSignedOutSession();
+    // Cross-origin (custom domain) clients get the token in the body;
+    // same-origin clients get it via httpOnly cookie (absent here, safe no-op)
+    if (token) {
+        setAuthToken(token);
+        // Mirror the token into the storefront's own httpOnly cookie so
+        // Server Components can read the same identity (see lib/server-auth.ts).
+        // Best-effort: client auth already succeeded above regardless of this call.
+        fetch("/api/auth/verify", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token }),
+        }).catch(() => {});
+    }
+    // The guest cart was merged into the account by the backend: discard the local guestId.
+    clearGuestId();
+}
+
 export interface Address {
     _id?: string;
     addressId: string;
@@ -299,37 +341,72 @@ export const verifyOTP = createAsyncThunk(
             if (email) payload.email = email;
             if (phoneNumber) payload.phoneNumber = phoneNumber;
 
-            const response = await postApi<
-                ApiResponse<{ customer: User; isNew: boolean; requiresRegistration: boolean; token?: string }>
-            >(`/customer/${storeId}/login/verify`, payload, { withCredentials: true });
+            const response = await postApi<ApiResponse<LoginResponse | SignupRequiredResponse>>(
+                `/customer/${storeId}/login/verify`,
+                payload,
+                { withCredentials: true }
+            );
 
             if (!response.data.success) {
                 return rejectWithValue(response.data.message || "Invalid OTP");
             }
 
-            const { customer, isNew, requiresRegistration, token } = response.data.data;
-
-            clearSignedOutSession();
-            // Cross-origin (custom domain) clients get the token in the body;
-            // same-origin clients get it via httpOnly cookie (absent here, safe no-op)
-            if (token) {
-                setAuthToken(token);
-                // Mirror the token into the storefront's own httpOnly cookie so
-                // Server Components can read the same identity (see lib/server-auth.ts).
-                // Best-effort: client auth already succeeded above regardless of this call.
-                fetch("/api/auth/verify", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ token }),
-                }).catch(() => {});
+            const data = response.data.data;
+            // A new shopper: nothing is saved and they aren't signed in until they
+            // finish signing up (completeSignup). Their guest cart stays as it is.
+            if ("requiresSignup" in data && data.requiresSignup) {
+                return {
+                    kind: "signup" as const,
+                    signupToken: data.signupToken,
+                    signedInWith: data.signedInWith,
+                };
             }
 
-            // Guest cart is merged into the account on login — discard local guestId
-            clearGuestId();
-
-            return { customer, isNew, requiresRegistration };
+            const login = data as LoginResponse;
+            applyLogin(login.token);
+            return {
+                kind: "login" as const,
+                customer: login.customer,
+                isNew: login.isNew,
+                requiresRegistration: login.requiresRegistration,
+            };
         } catch (error: unknown) {
             return rejectWithValue(getApiErrorMessage(error, "Couldn't verify the OTP. Please try again."));
+        }
+    }
+);
+
+/** Finish signing up: the account is created now, and the shopper is signed in. */
+export const completeSignup = createAsyncThunk(
+    "user/completeSignup",
+    async (
+        {
+            storeId,
+            signupToken,
+            details,
+        }: {
+            storeId: string;
+            signupToken: string;
+            details: { firstName: string; lastName: string; email: string; phone?: string };
+        },
+        { rejectWithValue }
+    ) => {
+        try {
+            const response = await postApi<ApiResponse<LoginResponse>>(
+                `/customer/${storeId}/signup/complete`,
+                { signupToken, ...details },
+                { withCredentials: true }
+            );
+
+            if (!response.data.success) {
+                return rejectWithValue(response.data.message || "Couldn't finish signing you up. Please try again.");
+            }
+
+            const { customer, isNew, token } = response.data.data;
+            applyLogin(token);
+            return { customer, isNew };
+        } catch (error: unknown) {
+            return rejectWithValue(getApiErrorMessage(error, "Couldn't finish signing you up. Please try again."));
         }
     }
 );
@@ -877,15 +954,34 @@ const userSlice = createSlice({
             })
             .addCase(verifyOTP.fulfilled, (state, action) => {
                 state.authLoading = false;
+                const payload = action.payload;
+                if (payload.kind === "signup") return; // not signed in until signup completes
                 state.authChecked = true;
                 state.user = {
-                    ...action.payload.customer,
-                    requiresRegistration: action.payload.requiresRegistration,
-                    isNew: action.payload.isNew,
+                    ...payload.customer,
+                    requiresRegistration: payload.requiresRegistration,
+                    isNew: payload.isNew,
                 };
                 state.isAuthenticated = true;
             })
             .addCase(verifyOTP.rejected, (state, action) => {
+                state.authLoading = false;
+                state.authError = action.payload as string;
+            });
+
+        // Complete Signup
+        builder
+            .addCase(completeSignup.pending, (state) => {
+                state.authLoading = true;
+                state.authError = null;
+            })
+            .addCase(completeSignup.fulfilled, (state, action) => {
+                state.authLoading = false;
+                state.authChecked = true;
+                state.user = { ...action.payload.customer, requiresRegistration: false, isNew: action.payload.isNew };
+                state.isAuthenticated = true;
+            })
+            .addCase(completeSignup.rejected, (state, action) => {
                 state.authLoading = false;
                 state.authError = action.payload as string;
             });

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Script from "next/script";
 import { loadTheme, resolveThemeSlug } from "@/lib/theme";
 import { getApiBaseUrl, getShopByDomain, getTheme } from "@/lib/storefront-api";
 import { enforceStorefrontPassword } from "@/lib/enforce-storefront-password";
@@ -10,11 +9,8 @@ import { getEditorAdminOrigins } from "@/lib/editor-admin-origins";
 import Providers from "@/components/shared/Providers";
 import EditorPreviewNavigationLock from "@/components/shared/EditorPreviewNavigationLock";
 import { getRequestHost } from "@/lib/request-host";
-
-// Same validation the SPA used (App.tsx) before building either script — only
-// a plausible pixel/container id ever gets interpolated into injected JS.
-const META_PIXEL_ID_PATTERN = /^\d{10,20}$/;
-const GTM_CONTAINER_ID_PATTERN = /^GTM-[A-Z0-9]{4,10}$/;
+import Tracking from "@/components/shared/Tracking";
+import { resolveTrackingConfig } from "@/lib/analytics/tracking-config";
 
 export async function generateMetadata(): Promise<Metadata> {
     const headersList = await headers();
@@ -58,39 +54,19 @@ export default async function StorefrontLayout({ children }: { children: React.R
     const themeModule = await loadTheme(themeSlug);
     const ThemeLayout = themeModule.Layout;
 
-    const marketing = shop?.settings?.marketing;
-    const metaPixelId = marketing?.metaPixel?.enabled ? marketing.metaPixel.pixelId : undefined;
-    const gtmContainerId = marketing?.googleTagManager?.enabled ? marketing.googleTagManager.containerId : undefined;
     // The theme customizer's verified preview: editor-only UI on, and no
     // GTM/Meta Pixel - its URL carries the preview token, which those scripts
     // would collect, and a merchant's editing isn't store traffic.
     const editorPreview = shop ? await isVerifiedEditorPreview(shop.shopId) : false;
     // The client checks editor messages against these (lib/editor-preview.ts).
     const editorAdminOrigins = editorPreview ? await getEditorAdminOrigins() : [];
-    const showMetaPixel = !editorPreview && !!metaPixelId && META_PIXEL_ID_PATTERN.test(metaPixelId);
-    const showGtm = !editorPreview && !!gtmContainerId && GTM_CONTAINER_ID_PATTERN.test(gtmContainerId);
+    // One Meta Pixel (connected, else the pasted one), GTM, and whether the cookie banner is needed (Cloudflare's
+    // visitor country decides "Automatic").
+    const tracking = resolveTrackingConfig(shop, { editorPreview, country: headersList.get("cf-ipcountry") });
 
     return (
         <>
-            {showGtm && (
-                <Script id="storefront-gtm" strategy="afterInteractive">
-                    {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-                    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-                    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;
-                    j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;
-                    f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmContainerId}');`}
-                </Script>
-            )}
-            {showMetaPixel && (
-                <Script id="storefront-meta-pixel" strategy="afterInteractive">
-                    {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-                    n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-                    n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-                    t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}
-                    (window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-                    fbq('init','${metaPixelId}');`}
-                </Script>
-            )}
+            <Tracking config={tracking} currency={shop?.settings?.currency} />
             {editorPreview && (
                 <span id={EDITOR_PREVIEW_MARKER_ID} data-verified="1" data-admin-origins={editorAdminOrigins.join(" ")} hidden />
             )}

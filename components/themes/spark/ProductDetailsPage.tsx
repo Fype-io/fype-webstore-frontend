@@ -23,6 +23,7 @@ import { isEditorMessage, isEditorPreview as isEditorPreviewFrame, postToEditor 
 import { productHref } from "@/lib/product-url";
 import { galleryImages, initialSelectedOptions, syncVariantParam } from "@/lib/variant-selection";
 import { canBuy, productContinueSelling, variantContinueSelling } from "@/lib/stock";
+import { useViewContent } from "@/lib/analytics/useViewContent";
 
 const NEW_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const HIGHLIGHT_ICONS = [Truck, RefreshCw, Shield];
@@ -197,6 +198,12 @@ export default function ProductDetailsPage({ shop, navPages, allPages, product, 
     }
 
     const navigation = buildSparkNavItems(navPages);
+
+    // Meta Pixel / GTM: the product (or the chosen variant) at the price the page shows.
+    useViewContent(
+        product ? (hasVariants && selectedVariant ? selectedVariant.variantId : product.productId) : null,
+        product ? Number(calculateProductTax(displayData.price, globalTax, { applied: displayData.taxApplied, rate: displayData.taxRate, effectiveRate: displayData.effectiveTaxRate }).displayPrice) : 0
+    );
 
     if (!product) {
         return (

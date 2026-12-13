@@ -110,6 +110,9 @@ export interface ShopIdentity {
         marketing?: {
             metaPixel?: { enabled?: boolean; pixelId?: string };
             googleTagManager?: { enabled?: boolean; containerId?: string };
+            // The Meta connection (Settings → Apps → Meta), only when connected: its Pixel, the cookie
+            // banner mode and whether sales measurement is on. Never a token.
+            meta?: { pixelId?: string; consent?: "auto" | "on" | "off"; signals?: boolean };
         };
         // Narrowed, secret-free shape — see getPublicStoreSettings() in the
         // backend's store.controller.ts, which redacts payment/logistics

@@ -44,6 +44,7 @@ import {
 } from "./checkoutUtils";
 import { defaultAddressCountry, quotesByCity, type ShipmentProvider } from "@/lib/shipment-provider";
 import { orderHref } from "@/lib/order-url";
+import { orderTrackingPayload, purchaseEventId, track } from "@/lib/analytics/track";
 
 interface CheckoutViewProps {
     storeId: string;
@@ -72,6 +73,24 @@ const getCartHash = (items: { productId: string; variantId?: string; quantity: n
         .map((i) => `${i.productId}:${i.variantId || ""}:${i.quantity}`)
         .join("|");
 
+/** The Purchase the browser records for a placed order (same event id as the server's). */
+function trackPurchase(order: { orderId: string; total: number; currency?: string | null; items?: Array<{ productId: string; variantId?: string; quantity: number; price: number }> }) {
+    const contents = (order.items ?? []).map((i) => ({ id: i.variantId || i.productId, quantity: i.quantity, item_price: i.price }));
+    track(
+        "Purchase",
+        {
+            value: Number(order.total) || 0,
+            ...(order.currency ? { currency: order.currency } : {}),
+            content_ids: contents.map((c) => c.id),
+            content_type: "product",
+            contents,
+            num_items: contents.reduce((n, c) => n + c.quantity, 0),
+            order_id: order.orderId,
+        },
+        { eventID: purchaseEventId(order.orderId) }
+    );
+}
+
 export default function CheckoutView({
     storeId,
     shopName,
@@ -88,6 +107,22 @@ export default function CheckoutView({
     const dispatch = useAppDispatch();
     const router = useRouter();
     const { user, isAuthenticated, cart, addresses } = useAppSelector((state) => state.user);
+
+    // Meta Pixel / GTM: checkout started, once per visit to this page, when the cart is known.
+    const checkoutTracked = useRef(false);
+    useEffect(() => {
+        if (checkoutTracked.current || !cart?.items?.length) return;
+        checkoutTracked.current = true;
+        const contents = cart.items.map((i) => ({ id: i.variantId || i.productId, quantity: i.quantity, item_price: i.price }));
+        track("InitiateCheckout", {
+            content_ids: contents.map((c) => c.id),
+            content_type: "product",
+            contents,
+            num_items: contents.reduce((n, c) => n + c.quantity, 0),
+            value: Number(cart.subtotal) || 0,
+            ...(currency ? { currency } : {}),
+        });
+    }, [cart, currency]);
 
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     const [view, setView] = useState<CheckoutViewState>("checkout");
@@ -286,9 +321,13 @@ export default function CheckoutView({
                         total: (cart.subtotal || 0) + taxTotal + shippingCost - (cart.discount || 0) + (paymentMethod === "cod" ? codCharge : 0),
                         estimatedDelivery: tatInfo?.deliveryDate || null,
                         ...(gateway && gatewayRef ? { gateway, gatewayRef } : {}),
+                        tracking: orderTrackingPayload(),
                     },
                 })
             ).unwrap();
+            // Meta Pixel / GTM Purchase, with the event id the server's own Purchase uses (counted once). Only here,
+            // never on the order page, which a shopper may open again.
+            trackPurchase(order);
             await dispatch(clearCart({ storeId }));
             router.push(orderHref(order));
         } catch (error) {

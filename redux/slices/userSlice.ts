@@ -16,6 +16,7 @@ import type { ApiResponse } from "@/types/api";
 import { trackShipment } from "@/lib/tracking-api";
 import { orderSegment } from "@/lib/order-url";
 import { orderErrorMessage } from "@/lib/checkout-errors";
+import { orderTrackingPayload, trackAddToCart } from "@/lib/analytics/track";
 
 // Trimmed port of the SPA's userSlice.ts — auth + cart + guest cart + wishlist
 // + addresses. Orders/tracking are still deferred to when those specific
@@ -537,6 +538,7 @@ export const addToCart = createAsyncThunk(
                 { productId, variantId, quantity },
                 { withCredentials: true }
             );
+            trackAddToCart(response.data.data.cart, { productId, variantId, quantity });
             return response.data.data.cart;
         } catch (error: unknown) {
             return rejectWithValue(getApiErrorMessage(error, "Couldn't add this to your cart. Please try again."));
@@ -618,6 +620,7 @@ export const addToGuestCart = createAsyncThunk(
                 quantity,
             });
             if (response.data.data.cart.guestId) setGuestId(response.data.data.cart.guestId);
+            trackAddToCart(response.data.data.cart, { productId, variantId, quantity });
             return response.data.data.cart;
         } catch (error: unknown) {
             return rejectWithValue(getApiErrorMessage(error, "Couldn't add this to your cart. Please try again."));
@@ -793,6 +796,8 @@ interface CreateOrderRequest {
     shipping?: number;
     total?: number;
     estimatedDelivery?: string | null;
+    /** For the store's server-side Meta Purchase (see lib/analytics/track.ts orderTrackingPayload). */
+    tracking?: ReturnType<typeof orderTrackingPayload>;
 }
 
 export const createOrder = createAsyncThunk(

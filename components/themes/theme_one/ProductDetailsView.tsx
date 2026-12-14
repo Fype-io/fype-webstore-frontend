@@ -11,6 +11,7 @@ import type { ProductDetail, ProductVariant, StorefrontProduct, TaxSettings, Var
 import { productHref } from "@/lib/product-url";
 import { galleryImages } from "@/lib/variant-selection";
 import { canBuy, productContinueSelling, variantContinueSelling } from "@/lib/stock";
+import { useViewContent } from "@/lib/analytics/useViewContent";
 
 interface ProductDetailsViewProps {
     product: ProductDetail;
@@ -136,6 +137,8 @@ export default function ProductDetailsView({
         applied: displayData.taxApplied,
         rate: displayData.taxRate, effectiveRate: displayData.effectiveTaxRate,
     });
+    // Meta Pixel / GTM: the product (or the chosen variant) at the price the page shows.
+    useViewContent(hasVariants && selectedVariant ? selectedVariant.variantId : product.productId, Number(displayPrice));
     const { displayPrice: compareDisplayPrice } = calculateProductTax(displayData.compareAtPrice, globalTax, {
         applied: displayData.taxApplied,
         rate: displayData.taxRate, effectiveRate: displayData.effectiveTaxRate,

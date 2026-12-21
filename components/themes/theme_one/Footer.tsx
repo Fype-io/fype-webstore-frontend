@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { StoreYear } from "@/components/shared/StoreDate";
 import type { FooterCustomization, NavbarCustomization, Page } from "@/types/storefront";
 

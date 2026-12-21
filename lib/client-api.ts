@@ -1,7 +1,8 @@
 "use client";
 
-import axios, { type AxiosRequestConfig, type AxiosResponse } from "axios";
+import axios, { CanceledError, type AxiosRequestConfig, type AxiosResponse } from "axios";
 import { getCurrentStoreId } from "./client-store-context";
+import { isRequestBlockedInPreview } from "./editor-preview";
 import { retryAfterSeconds, shopperErrorMessage } from "./shopper-error";
 
 const AUTH_TOKEN_KEY = "auth_token";
@@ -33,6 +34,11 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+    // Theme previews: the thumbnail, screenshot and preset preview send nothing ; the editor sends reads only.
+    if (isRequestBlockedInPreview(config.method)) {
+        throw new CanceledError("Not sent from a theme preview");
+    }
+
     const token = getAuthToken();
     const guestId = getGuestId();
 

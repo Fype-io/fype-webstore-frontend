@@ -20,6 +20,41 @@ export function isEmbedPreview(): boolean {
     return new URLSearchParams(window.location.search).get("embedPreview") === "1";
 }
 
+// Rendered by app/theme-preview/[templateId]/layout.tsx: the store-less theme preset preview.
+export const PRESET_PREVIEW_MARKER_ID = "fype-preset-preview";
+
+/**
+ * Which theme preview this page is, if any:
+ * - "embed": ?embedPreview=1 - the admin's live-theme thumbnail and the server's screenshot. Needs no token:
+ *   it only switches things off, which can't be abused.
+ * - "preset": the theme preset preview (no store).
+ * - "editor": the theme customizer's verified preview (isEditorPreview).
+ * Every preview is look-only: links don't prefetch (StoreLink) and requests are held back (isRequestBlockedInPreview).
+ */
+export type PreviewMode = "embed" | "preset" | "editor";
+
+export function getPreviewMode(): PreviewMode | null {
+    if (typeof window === "undefined") return null;
+    if (isEmbedPreview()) return "embed";
+    if (document.getElementById(PRESET_PREVIEW_MARKER_ID)) return "preset";
+    if (isEditorPreview()) return "editor";
+    return null;
+}
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+/**
+ * Whether the browser must not send this request. The thumbnail, screenshot and preset preview send nothing.
+ * The editor sends reads only: its sections fetch the collection or product picked in a draft, but nothing
+ * may write (add to cart, sign in, forms, wishlist).
+ */
+export function isRequestBlockedInPreview(method: string = "GET"): boolean {
+    const mode = getPreviewMode();
+    if (mode === null) return false;
+    if (mode !== "editor") return true;
+    return !READ_METHODS.has(method.toUpperCase());
+}
+
 /** The admin origins (EDITOR_ADMIN_ORIGINS) the server put on the marker; none outside a verified preview. */
 export function editorAdminOrigins(): string[] {
     return (marker()?.dataset.adminOrigins ?? "").split(" ").filter(Boolean);
@@ -42,7 +77,7 @@ export function postToEditor(message: unknown): void {
 /**
  * Removes ?previewToken= from the address (it's in the iframe's URL only for
  * the first request; the server has verified it by now). Uses the original
- * history.replaceState - EditorPreviewNavigationLock blocks URL changes.
+ * history.replaceState - PreviewInteractionLock blocks URL changes.
  */
 export function stripPreviewTokenFromUrl(replaceState: History["replaceState"] = window.history.replaceState.bind(window.history)): void {
     const url = new URL(window.location.href);

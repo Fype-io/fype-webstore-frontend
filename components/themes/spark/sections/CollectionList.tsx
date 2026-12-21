@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { getApi } from "@/lib/client-api";
 import { COLLECTION_LIST_DEFAULTS, type SparkCollectionListSettings } from "../sparkConfig";
 import { CENTERED_TILE, centeredRow, clampTileCount, collectionListColumns, safeHoverColor } from "../tileLayout";

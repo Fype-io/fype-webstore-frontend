@@ -19,7 +19,10 @@ vi.mock("@/lib/client-api", () => ({
     getApiErrorMessage: (_e: unknown, fallback: string) => fallback,
 }));
 vi.mock("@/lib/tracking-api", () => ({ trackShipment: vi.fn() }));
-vi.mock("@/lib/editor-preview", () => ({ isEditorPreview: () => false }));
+vi.mock("@/lib/editor-preview", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/editor-preview")>()),
+    isEditorPreview: () => false,
+}));
 
 import AuthModal from "../AuthModal";
 import { makeStore } from "@/redux/store";

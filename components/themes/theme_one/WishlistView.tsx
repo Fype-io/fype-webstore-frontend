@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { useRouter } from "next/navigation";
 import { getApi } from "@/lib/client-api";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";

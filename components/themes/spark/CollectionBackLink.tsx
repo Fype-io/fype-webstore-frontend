@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { usePathname } from "next/navigation";
 import { resolveBackTarget, type BackTarget } from "@/lib/back-target";
 

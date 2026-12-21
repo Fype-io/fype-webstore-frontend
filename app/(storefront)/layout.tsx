@@ -8,7 +8,7 @@ import { isVerifiedEditorPreview } from "@/lib/editor-preview-server";
 import { EDITOR_PREVIEW_MARKER_ID } from "@/lib/editor-preview";
 import { getEditorAdminOrigins } from "@/lib/editor-admin-origins";
 import Providers from "@/components/shared/Providers";
-import EditorPreviewNavigationLock from "@/components/shared/EditorPreviewNavigationLock";
+import PreviewInteractionLock from "@/components/shared/PreviewInteractionLock";
 import { getRequestHost } from "@/lib/request-host";
 
 // Same validation the SPA used (App.tsx) before building either script — only
@@ -95,7 +95,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
                 <span id={EDITOR_PREVIEW_MARKER_ID} data-verified="1" data-admin-origins={editorAdminOrigins.join(" ")} hidden />
             )}
             <Providers storeId={shop?.shopId} currency={shop?.settings?.currency} timeZone={shop?.settings?.timezone}>
-                <EditorPreviewNavigationLock />
+                <PreviewInteractionLock />
                 <ThemeLayout shopName={shop?.shopName} storeId={shop?.shopId}>
                     {children}
                 </ThemeLayout>

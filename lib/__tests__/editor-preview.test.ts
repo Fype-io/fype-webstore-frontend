@@ -1,5 +1,15 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { EDITOR_PREVIEW_MARKER_ID, editorAdminOrigins, isEditorMessage, isEditorPreview, postToEditor, stripPreviewTokenFromUrl } from "../editor-preview";
+import {
+    EDITOR_PREVIEW_MARKER_ID,
+    PRESET_PREVIEW_MARKER_ID,
+    editorAdminOrigins,
+    getPreviewMode,
+    isEditorMessage,
+    isEditorPreview,
+    isRequestBlockedInPreview,
+    postToEditor,
+    stripPreviewTokenFromUrl,
+} from "../editor-preview";
 
 function addMarker(adminOrigins = "http://localhost:3000") {
     const marker = document.createElement("span");
@@ -94,5 +104,61 @@ describe("isEditorPreview (client)", () => {
             stripPreviewTokenFromUrl(replaceState);
             expect(replaceState).not.toHaveBeenCalled();
         });
+    });
+});
+
+describe("getPreviewMode / isRequestBlockedInPreview", () => {
+    function addPresetMarker() {
+        const marker = document.createElement("span");
+        marker.id = PRESET_PREVIEW_MARKER_ID;
+        document.body.appendChild(marker);
+    }
+
+    afterEach(() => {
+        document.body.innerHTML = "";
+        window.history.replaceState(null, "", "/");
+        vi.restoreAllMocks();
+    });
+
+    it("is no preview on a normal store page: every request goes out", () => {
+        expect(getPreviewMode()).toBeNull();
+        expect(isRequestBlockedInPreview("GET")).toBe(false);
+        expect(isRequestBlockedInPreview("POST")).toBe(false);
+    });
+
+    it("is embed for ?embedPreview=1, even without a token or a frame (the server's screenshot), and sends nothing", () => {
+        window.history.replaceState(null, "", "/?embedPreview=1");
+        expect(getPreviewMode()).toBe("embed");
+        expect(isRequestBlockedInPreview("GET")).toBe(true);
+        expect(isRequestBlockedInPreview("post")).toBe(true);
+    });
+
+    it("is embed for the admin thumbnail, which is also a verified editor frame", () => {
+        window.history.replaceState(null, "", "/?editorPreview=1&embedPreview=1");
+        addMarker();
+        inFrame();
+        expect(getPreviewMode()).toBe("embed");
+    });
+
+    it("is preset when the preset layout rendered its marker, and sends nothing", () => {
+        addPresetMarker();
+        expect(getPreviewMode()).toBe("preset");
+        expect(isRequestBlockedInPreview("GET")).toBe(true);
+    });
+
+    it("is editor in a verified editor frame: reads go out, writes don't", () => {
+        addMarker();
+        inFrame();
+        expect(getPreviewMode()).toBe("editor");
+        expect(isRequestBlockedInPreview("GET")).toBe(false);
+        expect(isRequestBlockedInPreview("get")).toBe(false);
+        expect(isRequestBlockedInPreview()).toBe(false);
+        for (const method of ["POST", "PUT", "PATCH", "DELETE"]) expect(isRequestBlockedInPreview(method)).toBe(true);
+    });
+
+    it("is no preview for ?editorPreview=1 without the verified marker", () => {
+        window.history.replaceState(null, "", "/?editorPreview=1");
+        inFrame();
+        expect(getPreviewMode()).toBeNull();
     });
 });

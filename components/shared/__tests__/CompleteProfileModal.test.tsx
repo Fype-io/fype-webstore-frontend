@@ -28,7 +28,10 @@ vi.mock("@/lib/client-api", async (importOriginal) => ({
     getApiErrorMessage: (_e: unknown, fallback: string) => fallback,
 }));
 vi.mock("@/lib/tracking-api", () => ({ trackShipment: vi.fn() }));
-vi.mock("@/lib/editor-preview", () => ({ isEditorPreview: () => editorPreview.on }));
+vi.mock("@/lib/editor-preview", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/editor-preview")>()),
+    isEditorPreview: () => editorPreview.on,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn() }) }));
 
 import Providers from "../Providers";

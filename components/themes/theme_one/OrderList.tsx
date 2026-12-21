@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { fetchOrders } from "@/redux/slices/userSlice";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";

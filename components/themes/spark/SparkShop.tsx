@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { motion } from "motion/react";
 import Header from "./Header";
 import Footer from "./sections/Footer";

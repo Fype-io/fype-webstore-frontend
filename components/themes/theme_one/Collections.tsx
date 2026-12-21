@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 
 export interface CollectionItem {
     id: string;

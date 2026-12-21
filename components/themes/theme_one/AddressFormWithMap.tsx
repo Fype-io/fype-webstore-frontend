@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from "react-lea
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Address } from "@/redux/slices/userSlice";
+import { isRequestBlockedInPreview } from "@/lib/editor-preview";
 
 // Fix for default marker icon in Leaflet with React
 delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: unknown })._getIconUrl;
@@ -121,6 +122,7 @@ export default function AddressFormWithMap({ initialAddress, onSubmit, onCancel,
     const handleLocationSelect = useCallback(async (lat: number, lng: number) => {
         setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }));
 
+        if (isRequestBlockedInPreview("GET")) return;
         try {
             const response = await fetch(
                 `https://nominatim.openstreetmap.org/reverse?` +
@@ -161,6 +163,7 @@ export default function AddressFormWithMap({ initialAddress, onSubmit, onCancel,
             return;
         }
 
+        if (isRequestBlockedInPreview("GET")) return;
         setSearching(true);
         try {
             const response = await fetch(

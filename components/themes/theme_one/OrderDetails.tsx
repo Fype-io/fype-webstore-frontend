@@ -2,7 +2,7 @@
 
 import { shippingTaxLabel, taxLineLabel } from "@/utils/taxCalculator";
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import type { Order } from "@/redux/slices/userSlice";
 import OrderTracking from "./OrderTracking";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";

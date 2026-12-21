@@ -1,4 +1,5 @@
 import { getApiErrorMessage, postApi } from "./client-api";
+import { isRequestBlockedInPreview } from "./editor-preview";
 import type { ApiResponse } from "@/types/api";
 import type { CartItem } from "@/redux/slices/userSlice";
 
@@ -23,6 +24,7 @@ export async function checkPincodeServiceability(
 
         if (response.data.success && response.data.data?.serviceable) {
             try {
+                if (isRequestBlockedInPreview("GET")) return { serviceable: true };
                 const postalResponse = await fetch(`https://api.postalpincode.in/pincode/${pincode}`);
                 const postalData = (await postalResponse.json()) as Array<{
                     Status: string;

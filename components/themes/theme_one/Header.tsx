@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { useRouter, usePathname } from "next/navigation";
 import ScrollingText from "./ScrollingText";
 import AuthModal from "@/components/shared/AuthModal";

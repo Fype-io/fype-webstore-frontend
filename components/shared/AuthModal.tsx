@@ -5,7 +5,7 @@
 // Visual reference: Fype-Generic-UI /sign-in (SignInPage).
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { AlertCircle, ArrowLeft, CheckCircle2, Mail, Phone, Send, X } from "lucide-react";
 import { PhoneInput } from "@/components/checkout/ui/PhoneInput";
 import { fillOtp } from "@/components/shared/otpInput";

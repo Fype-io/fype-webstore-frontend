@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import Header from "./Header";
 import Footer from "./sections/Footer";
 import { COLLECTIONS_PAGE_NAME_HOVER_DEFAULT, mergeSparkConfig, type SparkConfig, type SparkConfigOverride } from "./sparkConfig";

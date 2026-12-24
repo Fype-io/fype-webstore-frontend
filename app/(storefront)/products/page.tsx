@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { headers } from "next/headers";
 import {
     getApiBaseUrl,

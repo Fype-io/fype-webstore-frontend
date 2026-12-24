@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import {
     addAddress,

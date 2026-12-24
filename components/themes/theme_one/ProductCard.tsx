@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import WishlistButton from "./WishlistButton";
 import { calculateProductTax } from "@/utils/taxCalculator";
 import type { StorefrontProduct, TaxSettings } from "@/types/storefront";

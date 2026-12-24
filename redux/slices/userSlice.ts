@@ -16,6 +16,7 @@ import type { ApiResponse } from "@/types/api";
 import { trackShipment } from "@/lib/tracking-api";
 import { orderSegment } from "@/lib/order-url";
 import { orderErrorMessage } from "@/lib/checkout-errors";
+import { isRequestBlockedInPreview } from "@/lib/editor-preview";
 import { orderTrackingPayload, trackAddToCart } from "@/lib/analytics/track";
 
 // Trimmed port of the SPA's userSlice.ts — auth + cart + guest cart + wishlist
@@ -66,11 +67,13 @@ function applyLogin(token: string | undefined) {
         // Mirror the token into the storefront's own httpOnly cookie so
         // Server Components can read the same identity (see lib/server-auth.ts).
         // Best-effort: client auth already succeeded above regardless of this call.
-        fetch("/api/auth/verify", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ token }),
-        }).catch(() => {});
+        if (!isRequestBlockedInPreview("POST")) {
+            fetch("/api/auth/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ token }),
+            }).catch(() => {});
+        }
     }
     // The guest cart was merged into the account by the backend: discard the local guestId.
     clearGuestId();
@@ -477,7 +480,7 @@ export const logout = createAsyncThunk("user/logout", async ({ storeId }: { stor
     clearAuthToken();
     clearGuestId();
     try {
-        await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+        if (!isRequestBlockedInPreview("POST")) await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
     } catch {
         // Storefront cookie clear is best-effort.
     }

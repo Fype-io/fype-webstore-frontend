@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { isEditorPreview, isEmbedPreview, stripPreviewTokenFromUrl } from "@/lib/editor-preview";
+import { getPreviewMode, stripPreviewTokenFromUrl } from "@/lib/editor-preview";
 
 function destinationChangesPage(url: string | URL | null | undefined): boolean {
     if (url == null || url === "") return false;
@@ -28,18 +28,49 @@ function isAnchorNavigation(event: MouseEvent): boolean {
     return destinationChangesPage(link.href);
 }
 
-export default function EditorPreviewNavigationLock() {
+const INTERACTIVE = "a, button, input, select, textarea, summary, label, [role='button'], [role='link'], [tabindex], [contenteditable='true']";
+const FORM_FIELD = "input, select, textarea, [contenteditable='true']";
+
+/** Thumbnail, screenshot and preset preview: nothing on the page acts. Scrolling still works. */
+function cancelAction(event: Event) {
+    event.preventDefault();
+    // Registered on window in the capture phase, so this runs before React's own listeners and any element's.
+    event.stopImmediatePropagation();
+}
+
+function onLookOnlyKeyDown(event: KeyboardEvent) {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest(FORM_FIELD) || ((event.key === "Enter" || event.key === " ") && target.closest(INTERACTIVE))) {
+        cancelAction(event);
+    }
+}
+
+const LOOK_ONLY_EVENTS = ["click", "auxclick", "dblclick", "submit"] as const;
+
+/**
+ * Every theme preview: the page never changes (links, forms, history, window.open). The thumbnail, screenshot and
+ * preset preview are look-only as well: clicks and keys do nothing. The editor keeps its clicks, because they select
+ * sections and blocks; there only writes are held back (isRequestBlockedInPreview in lib/client-api.ts).
+ */
+export default function PreviewInteractionLock() {
     useEffect(() => {
         // The server has checked the token by now; take it out of the address
         // before anything (history, a copied URL) can pick it up.
         stripPreviewTokenFromUrl();
-        if (!isEditorPreview()) return;
+        const mode = getPreviewMode();
+        if (mode === null) return;
+
+        if (mode !== "editor") {
+            for (const type of LOOK_ONLY_EVENTS) window.addEventListener(type, cancelAction, true);
+            window.addEventListener("keydown", onLookOnlyKeyDown, true);
+        }
 
         const html = document.documentElement;
         const body = document.body;
         const prevHtmlOverflow = html.style.overflow;
         const prevBodyOverflow = body.style.overflow;
-        if (isEmbedPreview()) {
+        if (mode === "embed") {
             html.style.overflow = "hidden";
             body.style.overflow = "hidden";
         }
@@ -84,6 +115,8 @@ export default function EditorPreviewNavigationLock() {
         navigation?.addEventListener("navigate", onNavigate);
 
         return () => {
+            for (const type of LOOK_ONLY_EVENTS) window.removeEventListener(type, cancelAction, true);
+            window.removeEventListener("keydown", onLookOnlyKeyDown, true);
             document.removeEventListener("click", onClick, true);
             document.removeEventListener("submit", onSubmit, true);
             window.removeEventListener("popstate", onPopState);

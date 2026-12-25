@@ -3,7 +3,7 @@ import { AxiosError, type AxiosResponse } from "axios";
 
 vi.mock("../client-store-context", () => ({ getCurrentStoreId: () => "store-1" }));
 
-import { shopperErrorMessage, TOO_MANY_REQUESTS_MESSAGE } from "../shopper-error";
+import { retryAfterSeconds, shopperErrorMessage, TOO_MANY_REQUESTS_MESSAGE } from "../shopper-error";
 import { getApiErrorMessage } from "../client-api";
 
 const FALLBACK = "Couldn't load your cart. Please try again.";
@@ -27,7 +27,7 @@ describe("shopperErrorMessage", () => {
         expect(shopperErrorMessage(503, { code: "ECONNREFUSED", message: "connect ECONNREFUSED 10.0.0.5:6379" }, FALLBACK)).toBe(FALLBACK);
     });
 
-    it("5xx OTP_SEND_FAILED keeps its message: the login form reads 'try again later' for its cooldown", () => {
+    it("5xx OTP_SEND_FAILED keeps its message", () => {
         expect(shopperErrorMessage(500, { code: "OTP_SEND_FAILED", message: "Too many attempts. Please try again later." }, FALLBACK)).toBe(
             "Too many attempts. Please try again later."
         );
@@ -64,5 +64,14 @@ describe("getApiErrorMessage", () => {
     it("a network error (no response) or a non-API error: the fallback, never axios's own text", () => {
         expect(getApiErrorMessage(new AxiosError("Network Error", "ERR_NETWORK"), FALLBACK)).toBe(FALLBACK);
         expect(getApiErrorMessage(new Error("Request failed with status code 500"), FALLBACK)).toBe(FALLBACK);
+    });
+});
+
+describe("retryAfterSeconds", () => {
+    it("reads the wait the backend gives, and nothing else", () => {
+        expect(retryAfterSeconds({ data: { retryAfter: 2500 } })).toBe(2500);
+        for (const body of [undefined, null, "x", {}, { data: null }, { data: { retryAfter: "60" } }, { data: { retryAfter: 0 } }, { data: { retryAfter: -2 } }]) {
+            expect(retryAfterSeconds(body)).toBeUndefined();
+        }
     });
 });

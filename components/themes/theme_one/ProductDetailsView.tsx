@@ -6,7 +6,8 @@ import ProductGallery from "./ProductGallery";
 import AuthModal from "@/components/shared/AuthModal";
 import { calculateProductTax } from "@/utils/taxCalculator";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { addToCart, addToGuestCart, addToWishlist, fetchCart, fetchGuestCart, removeFromWishlist } from "@/redux/slices/userSlice";
+import { addItemToCart } from "@/redux/addItemToCart";
+import { addToWishlist, removeFromWishlist } from "@/redux/slices/userSlice";
 import type { ProductDetail, ProductVariant, StorefrontProduct, TaxSettings, VariantOptions } from "@/types/storefront";
 import { productHref } from "@/lib/product-url";
 import { galleryImages } from "@/lib/variant-selection";
@@ -50,6 +51,7 @@ export default function ProductDetailsView({
     const [variantChosen, setVariantChosen] = useState(false);
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     const [cartMessage, setCartMessage] = useState<string | null>(null);
+    const [adding, setAdding] = useState(false);
 
     const selectedVariant = useMemo(() => {
         if (!hasVariants || variants.length === 0 || Object.keys(selectedOptions).length === 0) return null;
@@ -118,18 +120,20 @@ export default function ProductDetailsView({
     };
 
     const handleAddToCart = async () => {
-        if (!storeId || !displayData.available) return;
+        if (adding || !storeId || !displayData.available) return;
 
         const variantId = hasVariants && selectedVariant ? selectedVariant.variantId : undefined;
 
-        if (isAuthenticated) {
-            await dispatch(addToCart({ storeId, productId: product.productId, variantId, quantity: 1 }));
-            dispatch(fetchCart({ storeId }));
-        } else {
-            await dispatch(addToGuestCart({ storeId, productId: product.productId, variantId, quantity: 1 }));
-            dispatch(fetchGuestCart({ storeId }));
+        setAdding(true);
+        setCartMessage(null);
+        try {
+            await dispatch(addItemToCart({ storeId, productId: product.productId, variantId, quantity: 1 }));
+            setCartMessage("Added to cart");
+        } catch {
+            setCartMessage("Could not add to cart");
+        } finally {
+            setAdding(false);
         }
-        setCartMessage("Added to cart");
     };
 
     const { displayPrice } = calculateProductTax(displayData.price, globalTax, {
@@ -213,12 +217,12 @@ export default function ProductDetailsView({
 
                     <button
                         onClick={handleAddToCart}
-                        disabled={!displayData.available}
+                        disabled={adding || !displayData.available}
                         className={`w-full py-2.5 px-5 rounded font-semibold text-xs tracking-wide transition ${
                             displayData.available ? "bg-gray-900 text-white hover:bg-gray-700" : "bg-gray-200 text-gray-400 cursor-not-allowed"
                         }`}
                     >
-                        {displayData.available ? "ADD TO CART" : "OUT OF STOCK"}
+                        {!displayData.available ? "OUT OF STOCK" : adding ? "ADDING…" : "ADD TO CART"}
                     </button>
                     {cartMessage && <p className="text-xs text-gray-500">{cartMessage}</p>}
 

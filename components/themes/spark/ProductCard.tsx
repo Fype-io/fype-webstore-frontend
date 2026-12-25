@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import WishlistButton from "@/components/themes/theme_one/WishlistButton";
-import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { addToCart, addToGuestCart, fetchCart, fetchGuestCart } from "@/redux/slices/userSlice";
+import { useAppDispatch } from "@/redux/hooks";
+import { addItemToCart } from "@/redux/addItemToCart";
 import { calculateProductTax } from "@/utils/taxCalculator";
 import type { StorefrontProduct, TaxSettings } from "@/types/storefront";
 import { useSparkCart } from "./SparkCartContext";
@@ -58,7 +58,6 @@ export default function ProductCard({
 }: SparkProductCardProps) {
     const { format } = useStoreCurrency();
     const dispatch = useAppDispatch();
-    const { isAuthenticated } = useAppSelector((state) => state.user);
     const { openCart } = useSparkCart();
     const [adding, setAdding] = useState(false);
     const [added, setAdded] = useState(false);
@@ -92,13 +91,7 @@ export default function ProductCard({
         if (adding || disableQuickAdd || !storeId) return;
         setAdding(true);
         try {
-            if (isAuthenticated) {
-                await dispatch(addToCart({ storeId, productId: product.productId, quantity: 1 })).unwrap();
-                dispatch(fetchCart({ storeId }));
-            } else {
-                await dispatch(addToGuestCart({ storeId, productId: product.productId, quantity: 1 })).unwrap();
-                dispatch(fetchGuestCart({ storeId }));
-            }
+            await dispatch(addItemToCart({ storeId, productId: product.productId, quantity: 1 }));
             openCart();
             setAdded(true);
             setTimeout(() => setAdded(false), 1500);

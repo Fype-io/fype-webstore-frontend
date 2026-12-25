@@ -9,6 +9,7 @@ import {
     clearAuthToken,
     setGuestId,
     getApiErrorMessage,
+    getRetryAfter,
     markSignedOut,
     clearSignedOutSession,
 } from "@/lib/client-api";
@@ -293,17 +294,21 @@ export const getPlatform = createAsyncThunk(
     }
 );
 
-export const sendOTP = createAsyncThunk(
+interface SendOTPArgs {
+    storeId: string;
+    phoneNumber?: string;
+    email?: string;
+    channel?: "whatsapp" | "sms" | "email";
+}
+
+/** A refusal carries the backend's own waiting time in `meta.retryAfter` (seconds), when it gives one. */
+export const sendOTP = createAsyncThunk<
+    { message?: string; expiresAt?: string; attemptsLeft?: number; retryAfter?: number },
+    SendOTPArgs,
+    { rejectValue: string; rejectedMeta: { retryAfter?: number } }
+>(
     "user/sendOTP",
-    async (
-        { storeId, phoneNumber, email, channel = "whatsapp" }: {
-            storeId: string;
-            phoneNumber?: string;
-            email?: string;
-            channel?: "whatsapp" | "sms" | "email";
-        },
-        { rejectWithValue }
-    ) => {
+    async ({ storeId, phoneNumber, email, channel = "whatsapp" }, { rejectWithValue }) => {
         try {
             const payload: Record<string, string> = { channel };
             if (email) payload.email = email;
@@ -314,12 +319,12 @@ export const sendOTP = createAsyncThunk(
             >(`/customer/${storeId}/login/initiate`, payload);
 
             if (!response.data.success) {
-                return rejectWithValue(response.data.message || "Couldn't send the OTP. Please try again.");
+                return rejectWithValue(response.data.message || "Couldn't send the OTP. Please try again.", {});
             }
 
             return response.data.data;
         } catch (error: unknown) {
-            return rejectWithValue(getApiErrorMessage(error, "Couldn't send the OTP. Please try again."));
+            return rejectWithValue(getApiErrorMessage(error, "Couldn't send the OTP. Please try again."), { retryAfter: getRetryAfter(error) });
         }
     }
 );

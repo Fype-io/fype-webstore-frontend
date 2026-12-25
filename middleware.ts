@@ -18,7 +18,7 @@ import { getRequestHost } from "@/lib/request-host";
 // ?editorPreview=1, which anyone could add.
 function skipPasswordGate(pathname: string): boolean {
     return (
-        pathname.startsWith("/storefront-password") ||
+        pathname.startsWith(STOREFRONT_PASSWORD_PATH) ||
         pathname.startsWith("/api/") ||
         pathname.startsWith("/theme-preview")
     );
@@ -28,6 +28,18 @@ function skipPasswordGate(pathname: string): boolean {
 // preview (themes.fypestore.com) and API routes, which return their own errors.
 function isStoreIndependentPath(pathname: string): boolean {
     return pathname.startsWith("/theme-preview") || pathname.startsWith("/api/");
+}
+
+const STOREFRONT_PASSWORD_PATH = "/storefront-password";
+const PRIVATE_PATHS = [STOREFRONT_PASSWORD_PATH, "/checkout", "/accounts", "/profile", "/addresses", "/orders", "/wishlist"];
+
+// The password page, pages about one shopper, and every staging store stay out of search results. Sent as a header
+// and not blocked in robots.txt: a blocked page is never read again, so one already listed would stay listed.
+function keepOutOfSearch(domain: string, pathname: string): boolean {
+    return (
+        domain.endsWith(".test.fypestore.com") ||
+        PRIVATE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+    );
 }
 
 // Returned directly (no redirect, so no loop) when no store owns the host.
@@ -102,7 +114,7 @@ export async function middleware(request: NextRequest) {
             returnParams.delete(PREVIEW_TOKEN_PARAM);
             const returnSearch = returnParams.toString();
             const returnTo = `${request.nextUrl.pathname}${returnSearch ? `?${returnSearch}` : ""}`;
-            url.pathname = "/storefront-password";
+            url.pathname = STOREFRONT_PASSWORD_PATH;
             url.search = "";
             if (returnTo && returnTo !== "/") {
                 url.searchParams.set("return_to", returnTo);
@@ -111,7 +123,23 @@ export async function middleware(request: NextRequest) {
         }
     }
 
+    // A public store has no password page. Temporary, because the store can be locked again. Not with a return_to: that
+    // visitor was just sent here by a password check, and the layouts' one reads the store live while this lookup can
+    // be a little old, so sending them back could go round in circles.
+    if (
+        tenant &&
+        tenant.isPublished !== false &&
+        request.nextUrl.pathname === STOREFRONT_PASSWORD_PATH &&
+        !request.nextUrl.searchParams.has("return_to")
+    ) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/";
+        url.search = "";
+        return NextResponse.redirect(url);
+    }
+
     const response = NextResponse.next({ request: { headers: requestHeaders } });
+    if (keepOutOfSearch(domain, request.nextUrl.pathname)) response.headers.set("X-Robots-Tag", "noindex");
 
     // A URL that carries a token never sends it on in a Referer.
     if (queryPreviewToken) response.headers.set("Referrer-Policy", "no-referrer");

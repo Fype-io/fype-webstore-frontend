@@ -41,6 +41,12 @@ const PAGES_REVALIDATE = 300; // nav/footer CMS links — rarely change
 const CATEGORY_REVALIDATE = 300; // category list/art — rarely changes
 const PRODUCT_DETAIL_REVALIDATE = 30; // PDP — stock/price accuracy matters most right at the purchase decision
 
+class RequestFailed extends Error {
+    constructor(readonly status: number, url: string) {
+        super(`Request failed (${status}): ${url}`);
+    }
+}
+
 // One backend call per URL per request. The layout, the page and each one's
 // generateMetadata all ask for the same store, theme and catalog data; on the
 // deployed Worker nothing merged those calls (measured 2026-11-12: 19 API calls
@@ -52,7 +58,7 @@ async function fetchJsonUncached<T>(url: string, revalidateSeconds: number = REV
         headers: { "Content-Type": "application/json" },
         next: { revalidate: revalidateSeconds },
     });
-    if (!res.ok) throw new Error(`Request failed (${res.status}): ${url}`);
+    if (!res.ok) throw new RequestFailed(res.status, url);
     return res.json() as Promise<T>;
 }
 
@@ -411,6 +417,7 @@ export async function getProductDetails(
     }
 }
 
+/** The page, or null when the store has no such page or it is hidden. Throws when the backend can't be asked. */
 export async function getPageBySlug(apiBaseUrl: string, storeId: string, slug: string): Promise<PageDetail | null> {
     try {
         const json = await fetchJson<{ data: { page: PageDetail } }>(
@@ -418,7 +425,8 @@ export async function getPageBySlug(apiBaseUrl: string, storeId: string, slug: s
             PAGES_REVALIDATE
         );
         return json.data.page;
-    } catch {
-        return null;
+    } catch (error) {
+        if (error instanceof RequestFailed && error.status === 404) return null;
+        throw error;
     }
 }

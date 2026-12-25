@@ -14,5 +14,5 @@ export async function enforceStorefrontPassword(shop: ShopIdentity | null): Prom
     const unlockCookie = (await cookies()).get(STOREFRONT_UNLOCK_COOKIE)?.value;
     if (await hasStorefrontAccess({ previewToken, unlockCookie }, shop.shopId, await getStorefrontTokenSecret())) return;
 
-    redirect("/storefront-password");
+    redirect("/storefront-password?return_to=%2F");
 }

@@ -97,6 +97,58 @@ describe("middleware", () => {
         expect(res.headers.get("x-middleware-request-x-shop-id")).toBe("STORE-1");
     });
 
+    describe("search engines", () => {
+        const publicStore = (host = "shop.example.com") => {
+            mockResolveTenant.mockResolvedValue({
+                status: "found",
+                tenant: { shopId: "STORE-1", storeDomain: host, themeId: "spark", isPublished: true },
+            });
+            return (path: string) => middleware(requestFor(`https://${host}${path}`, host));
+        };
+
+        it.each(["/checkout", "/accounts", "/profile", "/addresses", "/orders", "/orders/ORD-1", "/wishlist"])("keeps %s out", async (path) => {
+            expect((await publicStore()(path)).headers.get("x-robots-tag")).toBe("noindex");
+        });
+
+        it.each(["/", "/products", "/products/blue-shirt", "/collections/new", "/shipping-policy", "/orders-help", "/sitemap.xml"])(
+            "leaves %s alone",
+            async (path) => {
+                expect((await publicStore()(path)).headers.get("x-robots-tag")).toBeNull();
+            }
+        );
+
+        it("keeps every page of a staging store out", async () => {
+            expect((await publicStore("shop.test.fypestore.com")("/products")).headers.get("x-robots-tag")).toBe("noindex");
+            expect((await publicStore("shop.fypestore.com")("/products")).headers.get("x-robots-tag")).toBeNull();
+        });
+
+        it("a public store's password page leads home, and is not remembered by the browser as moved", async () => {
+            const res = await publicStore()("/storefront-password");
+            expect(res.status).toBe(307);
+            expect(res.headers.get("location")).toBe("https://shop.example.com/");
+        });
+
+        it("a visitor just sent to the password page stays there, out of search", async () => {
+            const res = await publicStore()("/storefront-password?return_to=%2F");
+            expect(res.status).toBe(200);
+            expect(res.headers.get("x-robots-tag")).toBe("noindex");
+        });
+
+        it("a locked store's password page opens, out of search", async () => {
+            unpublishedStore();
+            const res = await middleware(requestFor("https://mystore.fypestore.com/storefront-password", "mystore.fypestore.com"));
+            expect(res.status).toBe(200);
+            expect(res.headers.get("x-robots-tag")).toBe("noindex");
+        });
+
+        it("the password page stays out when the store can't be looked up", async () => {
+            mockResolveTenant.mockResolvedValue({ status: "unavailable" });
+            const res = await middleware(requestFor("https://mystore.fypestore.com/storefront-password", "mystore.fypestore.com"));
+            expect(res.status).toBe(200);
+            expect(res.headers.get("x-robots-tag")).toBe("noindex");
+        });
+    });
+
     it("still redirects an unpublished store to the password page", async () => {
         mockResolveTenant.mockResolvedValue({
             status: "found",

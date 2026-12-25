@@ -45,6 +45,7 @@ import {
 import { defaultAddressCountry, quotesByCity, type ShipmentProvider } from "@/lib/shipment-provider";
 import { orderHref } from "@/lib/order-url";
 import { orderTrackingPayload, purchaseEventId, track } from "@/lib/analytics/track";
+import { countVisit } from "@/lib/visits";
 
 interface CheckoutViewProps {
     storeId: string;
@@ -107,6 +108,12 @@ export default function CheckoutView({
     const dispatch = useAppDispatch();
     const router = useRouter();
     const { user, isAuthenticated, cart, addresses } = useAppSelector((state) => state.user);
+
+    // The store's traffic reports: checkout reached, with something to buy.
+    const hasItems = Boolean(cart?.items?.length);
+    useEffect(() => {
+        if (hasItems) countVisit(storeId, "checkout");
+    }, [storeId, hasItems]);
 
     // Meta Pixel / GTM: checkout started, once per visit to this page, when the cart is known.
     const checkoutTracked = useRef(false);
@@ -325,6 +332,7 @@ export default function CheckoutView({
                     },
                 })
             ).unwrap();
+            countVisit(storeId, "purchase");
             // Meta Pixel / GTM Purchase, with the event id the server's own Purchase uses (counted once). Only here,
             // never on the order page, which a shopper may open again.
             trackPurchase(order);

@@ -31,6 +31,7 @@ export interface GatewayOrderRef {
     // The address the order ships to; the backend charges shipping for it.
     shippingAddress: Record<string, unknown>;
     billingAddress?: Record<string, unknown>;
+    couponCodes?: string[];
     userDetails: { name: string; email?: string; phone: string };
     methodId?: string;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Provider } from "react-redux";
 import { makeStore } from "@/redux/store";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
@@ -8,6 +9,7 @@ import { setCurrentStoreId } from "@/lib/client-store-context";
 import { isSignedOutSession, getAuthToken } from "@/lib/client-api";
 import { fetchUserProfile, fetchCart, fetchGuestCart, fetchWishlist, markAuthChecked } from "@/redux/slices/userSlice";
 import { isEditorPreview } from "@/lib/editor-preview";
+import { countVisit } from "@/lib/visits";
 import { StoreCurrencyProvider } from "./StoreCurrency";
 import { StoreTimeZoneProvider } from "./StoreDate";
 import CompleteProfileModal from "./CompleteProfileModal";
@@ -74,6 +76,13 @@ function CompleteProfilePrompt({ storeId }: { storeId: string }) {
     return <CompleteProfileModal key={user.customerId} storeId={storeId} user={user} />;
 }
 
+// Every page opened, for the store's traffic reports.
+function PageViewCounter({ storeId }: { storeId: string }) {
+    const pathname = usePathname();
+    useEffect(() => countVisit(storeId, "pageview"), [storeId, pathname]);
+    return null;
+}
+
 interface ProvidersProps {
     storeId?: string;
     /** The store's currency (public settings `currency`); prices show in it. */
@@ -92,6 +101,7 @@ export default function Providers({ storeId, currency, timeZone, children }: Pro
 
     return (
         <Provider store={store}>
+            {storeId && <PageViewCounter storeId={storeId} />}
             {storeId && <AuthBootstrap storeId={storeId} />}
             {storeId && <CustomerSessionHydrate storeId={storeId} />}
             <StoreCurrencyProvider currency={currency}>

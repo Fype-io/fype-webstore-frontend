@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "@/components/shared/StoreLink";
 import { getApi } from "@/lib/client-api";
-import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { addToCart, addToGuestCart, fetchCart, fetchGuestCart } from "@/redux/slices/userSlice";
+import { useAppDispatch } from "@/redux/hooks";
+import { addItemToCart } from "@/redux/addItemToCart";
 import { calculateProductTax } from "@/utils/taxCalculator";
 import type { SparkFeaturedCollectionSettings } from "../sparkConfig";
 import { CENTERED_TILE, centeredRow, featuredCollectionColumns } from "../tileLayout";
@@ -79,7 +79,6 @@ interface FeaturedProductCardProps {
 function FeaturedProductCard({ product, storeId, globalTax, disableQuickAdd }: FeaturedProductCardProps) {
     const { format } = useStoreCurrency();
     const dispatch = useAppDispatch();
-    const { isAuthenticated } = useAppSelector((state) => state.user);
     const { openCart } = useSparkCart();
     const [adding, setAdding] = useState(false);
     const [added, setAdded] = useState(false);
@@ -99,13 +98,7 @@ function FeaturedProductCard({ product, storeId, globalTax, disableQuickAdd }: F
         if (adding) return;
         setAdding(true);
         try {
-            if (isAuthenticated) {
-                await dispatch(addToCart({ storeId, productId: product.productId, quantity: 1 })).unwrap();
-                dispatch(fetchCart({ storeId }));
-            } else {
-                await dispatch(addToGuestCart({ storeId, productId: product.productId, quantity: 1 })).unwrap();
-                dispatch(fetchGuestCart({ storeId }));
-            }
+            await dispatch(addItemToCart({ storeId, productId: product.productId, quantity: 1 }));
             openCart();
             setAdded(true);
             setTimeout(() => setAdded(false), 1500);

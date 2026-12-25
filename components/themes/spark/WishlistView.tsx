@@ -5,7 +5,8 @@ import Link from "@/components/shared/StoreLink";
 import { Heart } from "lucide-react";
 import { getApi } from "@/lib/client-api";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { addToCart, addToGuestCart, fetchCart, fetchGuestCart, fetchWishlist, removeFromWishlist } from "@/redux/slices/userSlice";
+import { addItemToCart } from "@/redux/addItemToCart";
+import { fetchWishlist, removeFromWishlist } from "@/redux/slices/userSlice";
 import { useSparkCart } from "./SparkCartContext";
 import type { StorefrontProduct } from "@/types/storefront";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
@@ -60,13 +61,7 @@ export default function WishlistView({ storeId }: WishlistViewProps) {
         if (!storeId || product.hasVariants) return;
         setAddingId(product.productId);
         try {
-            if (isAuthenticated) {
-                await dispatch(addToCart({ storeId, productId: product.productId, quantity: 1 })).unwrap();
-                dispatch(fetchCart({ storeId }));
-            } else {
-                await dispatch(addToGuestCart({ storeId, productId: product.productId, quantity: 1 })).unwrap();
-                dispatch(fetchGuestCart({ storeId }));
-            }
+            await dispatch(addItemToCart({ storeId, productId: product.productId, quantity: 1 }));
             openCart();
         } catch {
             // cart error surfaces via redux

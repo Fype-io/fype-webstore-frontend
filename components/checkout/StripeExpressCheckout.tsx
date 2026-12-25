@@ -79,6 +79,7 @@ interface StripeExpressCheckoutProps {
     onAvailabilityChange?: (availability: WalletAvailability) => void;
     shippingAddress: Record<string, unknown>;
     billingAddress?: Record<string, unknown>;
+    couponCodes?: string[];
     /** True while the total or address is still changing; the button stays visible but can't be used. */
     disabled?: boolean;
     /** Runs before anything is charged (stock check). Returns an error message to stop, or null to go on. */
@@ -164,6 +165,7 @@ export default function StripeExpressCheckout(props: StripeExpressCheckoutProps)
                         amount: current.totalMinor,
                         shippingAddress: current.shippingAddress,
                         ...(current.billingAddress ? { billingAddress: current.billingAddress } : {}),
+                        ...(current.couponCodes?.length ? { couponCodes: current.couponCodes } : {}),
                     });
                     if (!order || !order.clientSecret) return fail("Failed to start the payment. Please try again.");
                     // The wallet sheet showed our total; never charge a different amount.

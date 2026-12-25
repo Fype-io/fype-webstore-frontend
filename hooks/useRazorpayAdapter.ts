@@ -81,6 +81,7 @@ export function useRazorpayAdapter({ storeId, storeName }: UseRazorpayAdapterOpt
                     amount: orderRef.amount,
                     shippingAddress: orderRef.shippingAddress,
                     ...(orderRef.billingAddress ? { billingAddress: orderRef.billingAddress } : {}),
+                    ...(orderRef.couponCodes?.length ? { couponCodes: orderRef.couponCodes } : {}),
                 });
                 if (!orderData || !orderData.keyId || !orderData.orderId) {
                     throw new Error("Could not start the payment. Please try again.");

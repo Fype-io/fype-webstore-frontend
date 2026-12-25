@@ -173,6 +173,8 @@ export interface Order {
     tax: number;
     shipping: number;
     discount: number;
+    /** Coupons used; `amount` is off the items, or the shipping that was waived. */
+    coupons?: { code: string; type: "percentage" | "fixed" | "free_shipping"; amount: number }[];
     total: number;
     /** The order's tax split by type (snapshot); absent from an older API. */
     tax_lines?: TaxLine[];
@@ -792,9 +794,10 @@ interface CreateOrderRequest {
     items: CartItem[];
     shippingAddress: Address;
     billingAddress?: Address;
-    paymentMethod: string; // 'manual' | 'cod' | a registered gateway key (e.g. 'razorpay' | 'stripe')
+    paymentMethod: string; // 'manual' | 'cod' | 'free' (coupons cover it all) | a registered gateway key (e.g. 'razorpay' | 'stripe')
     gateway?: string;
     gatewayRef?: Record<string, unknown>;
+    couponCodes?: string[];
     customerNotes?: string;
     subtotal?: number;
     tax?: number;

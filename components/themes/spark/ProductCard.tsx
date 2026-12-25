@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import WishlistButton from "@/components/themes/theme_one/WishlistButton";
 import { useAppDispatch } from "@/redux/hooks";
 import { addItemToCart } from "@/redux/addItemToCart";

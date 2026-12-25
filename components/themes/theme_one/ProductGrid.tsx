@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { calculateProductTax } from "@/utils/taxCalculator";
 import type { TaxSettings } from "@/types/storefront";
 import { currencyPrefix } from "@/lib/currency";

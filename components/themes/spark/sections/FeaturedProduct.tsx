@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { getApi } from "@/lib/client-api";
 import { useAppDispatch } from "@/redux/hooks";
 import { addItemToCart } from "@/redux/addItemToCart";

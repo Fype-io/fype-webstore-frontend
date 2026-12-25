@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import { ChevronRight, Heart, Minus, Plus, RefreshCw, Shield, Truck } from "lucide-react";
 import type { ProductDetailsPageProps } from "@/components/themes/registry";
 import Footer from "./sections/Footer";

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import Link from "next/link";
+import Link from "@/components/shared/StoreLink";
 import type { SparkBannerSlideBlock, SparkImageBannerSettings } from "../sparkConfig";
 import { sanitizeRichText } from "@/lib/sanitizeRichText";
 import { resolveLink } from "../resolveLink";

@@ -1,4 +1,5 @@
 import type { AppDispatch, RootState } from "./store";
+import { countVisit } from "@/lib/visits";
 import { addToCart, addToGuestCart, fetchCart, fetchGuestCart } from "./slices/userSlice";
 
 // Adds to the right cart: the account's for a signed-in shopper, the visitor's for everyone else.
@@ -36,4 +37,5 @@ export const addItemToCart = (item: CartItemToAdd) => async (dispatch: AppDispat
         await dispatch(addToGuestCart(item)).unwrap();
         void dispatch(fetchGuestCart({ storeId }));
     }
+    countVisit(storeId, "add_to_cart");
 };

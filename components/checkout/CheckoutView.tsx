@@ -44,6 +44,7 @@ import {
 } from "./checkoutUtils";
 import { defaultAddressCountry, quotesByCity, type ShipmentProvider } from "@/lib/shipment-provider";
 import { orderHref } from "@/lib/order-url";
+import { countVisit } from "@/lib/visits";
 
 interface CheckoutViewProps {
     storeId: string;
@@ -88,6 +89,12 @@ export default function CheckoutView({
     const dispatch = useAppDispatch();
     const router = useRouter();
     const { user, isAuthenticated, cart, addresses } = useAppSelector((state) => state.user);
+
+    // The store's traffic reports: checkout reached, with something to buy.
+    const hasItems = Boolean(cart?.items?.length);
+    useEffect(() => {
+        if (hasItems) countVisit(storeId, "checkout");
+    }, [storeId, hasItems]);
 
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     const [view, setView] = useState<CheckoutViewState>("checkout");
@@ -289,6 +296,7 @@ export default function CheckoutView({
                     },
                 })
             ).unwrap();
+            countVisit(storeId, "purchase");
             await dispatch(clearCart({ storeId }));
             router.push(orderHref(order));
         } catch (error) {

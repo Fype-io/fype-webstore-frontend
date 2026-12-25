@@ -6,6 +6,9 @@ vi.mock("@/lib/client-api", async (importOriginal) => ({
     ...api,
 }));
 
+const countVisit = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/visits", () => ({ countVisit }));
+
 import { addItemToCart } from "../addItemToCart";
 import { fetchUserProfile, markAuthChecked } from "../slices/userSlice";
 import { makeStore } from "../store";
@@ -18,6 +21,7 @@ const posted = () => api.postApi.mock.calls.map(([url]) => url as string);
 describe("addItemToCart", () => {
     beforeEach(() => {
         vi.useFakeTimers();
+        countVisit.mockReset();
         api.getApi.mockReset().mockImplementation(async (url: string) =>
             url.endsWith("/profile") ? { data: { data: { customer: { customerId: "C-1" } } } } : cart(url)
         );
@@ -35,6 +39,7 @@ describe("addItemToCart", () => {
         await vi.advanceTimersByTimeAsync(100);
         await adding;
         expect(posted()).toEqual([`/commerce/cart/${STORE}/add`]);
+        expect(countVisit.mock.calls).toEqual([[STORE, "add_to_cart"]]);
         expect(api.postApi.mock.calls[0]![1]).toEqual({ productId: "PROD-1", variantId: "VAR-1", quantity: 2 });
         expect(api.getApi.mock.calls.map(([url]) => url)).not.toContain(`/commerce/cart/guest/${STORE}`);
     });

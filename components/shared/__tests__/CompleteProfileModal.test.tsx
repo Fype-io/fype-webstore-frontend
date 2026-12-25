@@ -32,7 +32,7 @@ vi.mock("@/lib/editor-preview", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/editor-preview")>()),
     isEditorPreview: () => editorPreview.on,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ refresh, push: vi.fn(), replace: vi.fn() }) }));
 
 import Providers from "../Providers";
 import AuthModal from "../AuthModal";

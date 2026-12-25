@@ -50,12 +50,12 @@ describe("enforceStorefrontPassword", () => {
     });
 
     it("redirects to the password page with nothing to show", async () => {
-        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password");
+        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password?return_to=%2F");
     });
 
     it("ignores the old x-editor-preview header", async () => {
         state.headers.set("x-editor-preview", "1");
-        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password");
+        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password?return_to=%2F");
     });
 
     it("lets a valid forwarded preview token through", async () => {
@@ -69,7 +69,7 @@ describe("enforceStorefrontPassword", () => {
         ["of another type", { typ: "storefront_unlock" }],
     ])("redirects for a preview token %s", async (_label, claims) => {
         state.headers.set("x-sf-preview-token", await previewToken(claims));
-        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password");
+        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password?return_to=%2F");
     });
 
     it("lets a signed unlock cookie through", async () => {
@@ -79,13 +79,13 @@ describe("enforceStorefrontPassword", () => {
 
     it("redirects for the old unsigned unlock cookie", async () => {
         state.cookies.set("sf_storefront_unlocked", "STORE-1");
-        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password");
+        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password?return_to=%2F");
     });
 
     it("redirects when no secret is configured", async () => {
         state.cookies.set("sf_storefront_unlocked", await signUnlockCookie("STORE-1", SECRET));
         vi.mocked(getStorefrontTokenSecret).mockResolvedValue(null);
-        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password");
+        await expect(enforceStorefrontPassword(shop)).rejects.toThrow("REDIRECT:/storefront-password?return_to=%2F");
     });
 });
 

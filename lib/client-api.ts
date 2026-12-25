@@ -2,7 +2,7 @@
 
 import axios, { type AxiosRequestConfig, type AxiosResponse } from "axios";
 import { getCurrentStoreId } from "./client-store-context";
-import { shopperErrorMessage } from "./shopper-error";
+import { retryAfterSeconds, shopperErrorMessage } from "./shopper-error";
 
 const AUTH_TOKEN_KEY = "auth_token";
 const GUEST_ID_KEY = "guest_id";
@@ -117,6 +117,11 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
         return shopperErrorMessage(error.response?.status, error.response?.data, fallback);
     }
     return fallback;
+}
+
+/** How long the backend says to wait before trying a failed call again, in seconds; undefined when it doesn't say. */
+export function getRetryAfter(error: unknown): number | undefined {
+    return axios.isAxiosError(error) ? retryAfterSeconds(error.response?.data) : undefined;
 }
 
 export default api;

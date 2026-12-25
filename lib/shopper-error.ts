@@ -6,7 +6,7 @@
  * - 4xx with a code: our message for something the shopper can fix ("Only 2 left in stock", "Invalid OTP").
  * - 429 without a code (the backend's global rate limiter): a friendly "too many requests".
  * - 5xx: only for codes whose message we wrote for shoppers (OTP_SEND_FAILED: "Too many attempts. Please try again
- *   later." - AuthModal reads that text to start its cooldown).
+ *   later.", shown with the wait from retryAfterSeconds below).
  * - INTERNAL_ERROR is the backend's own generic text for a hidden raw error: the screen's fallback says it better.
  */
 
@@ -26,4 +26,10 @@ export function shopperErrorMessage(status: number | undefined, body: unknown, f
     if (status >= 400 && status < 500) return text;
     if (status >= 500 && SHOPPER_5XX_CODES.has(ownCode)) return text;
     return fallback;
+}
+
+/** How long the backend says to wait before trying again (`data.retryAfter`, in seconds); undefined when it doesn't say. */
+export function retryAfterSeconds(body: unknown): number | undefined {
+    const seconds = (body as { data?: { retryAfter?: unknown } | null } | null | undefined)?.data?.retryAfter;
+    return typeof seconds === "number" && seconds > 0 ? Math.ceil(seconds) : undefined;
 }

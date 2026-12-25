@@ -56,6 +56,13 @@ function phoneDeliveryCopy(channels: string[]) {
     return "SMS";
 }
 
+/** "45s", then whole minutes, rounded up so nobody is told to come back too early. */
+function formatWait(seconds: number): string {
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.ceil(seconds / 60);
+    return minutes === 1 ? "1 minute" : `${minutes} minutes`;
+}
+
 export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store" }: AuthModalProps) {
     const dispatch = useAppDispatch();
     const { authLoading, authError, isAuthenticated, user, authChannels } = useAppSelector((state) => state.user);
@@ -67,7 +74,8 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
     const [isPhoneValid, setIsPhoneValid] = useState(false);
     const [otp, setOtp] = useState(["", "", "", ""]);
     const [localError, setLocalError] = useState("");
-    const [resendCooldown, setResendCooldown] = useState(0);
+    // The backend counts codes per email or phone, so a wait holds only for the one it was given for.
+    const [cooldown, setCooldown] = useState({ seconds: 0, identifier: "" });
     const [attemptsLeft, setAttemptsLeft] = useState<number | null>(null);
     // Kept in memory only: a reload or closing this means entering a sign-in code again.
     const [signup, setSignup] = useState<{ token: string; signedInWith: SignedInWith } | null>(null);
@@ -81,6 +89,9 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
     const selectedChannel: Channel = method === "email" ? "email" : phoneApiChannel(authChannels);
     const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     const displayError = localError || authError;
+    const identifier = method === "email" ? email : phone.replace(/\s/g, "");
+    const resendCooldown = cooldown.identifier === identifier ? cooldown.seconds : 0;
+    const startCooldown = (seconds: number) => setCooldown({ seconds, identifier });
 
     const resetForm = (nextStep: Step, nextMethod: Method | null) => {
         setStep(nextStep);
@@ -90,7 +101,7 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
         setIsPhoneValid(false);
         setOtp(["", "", "", ""]);
         setLocalError("");
-        setResendCooldown(0);
+        setCooldown({ seconds: 0, identifier: "" });
         setAttemptsLeft(null);
         setSignup(null);
         verifyingRef.current = false;
@@ -127,11 +138,11 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
     }
 
     useEffect(() => {
-        if (resendCooldown > 0) {
-            const timer = setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
+        if (cooldown.seconds > 0) {
+            const timer = setTimeout(() => setCooldown({ ...cooldown, seconds: cooldown.seconds - 1 }), 1000);
             return () => clearTimeout(timer);
         }
-    }, [resendCooldown]);
+    }, [cooldown]);
 
     useEffect(() => {
         if (step === "otp") inputRefs.current[0]?.focus();
@@ -193,24 +204,26 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
         if (method === "email" && !isEmailValid) return;
         if (method === "phone" && !isPhoneValid) return;
         setLocalError("");
-        try {
-            const payload: { storeId: string; channel: Channel; email?: string; phoneNumber?: string } = {
-                storeId,
-                channel: selectedChannel,
-            };
-            if (method === "email") payload.email = email;
-            else payload.phoneNumber = phone.replace(/\s/g, "");
+        const payload: { storeId: string; channel: Channel; email?: string; phoneNumber?: string } = {
+            storeId,
+            channel: selectedChannel,
+        };
+        if (method === "email") payload.email = identifier;
+        else payload.phoneNumber = identifier;
 
-            const result = await dispatch(sendOTP(payload)).unwrap();
-            setResendCooldown(30);
-            setAttemptsLeft(result.attemptsLeft || 3);
-            setOtp(["", "", "", ""]);
-            setStep("otp");
-        } catch (err: unknown) {
-            const message = typeof err === "string" ? err : "Couldn't send the OTP. Please try again.";
+        const action = await dispatch(sendOTP(payload));
+        if (sendOTP.rejected.match(action)) {
+            const message = action.payload ?? "Couldn't send the OTP. Please try again.";
             setLocalError(message);
-            if (message.includes("try again later")) setResendCooldown(60);
+            const wait = action.meta.rejectedWithValue ? action.meta.retryAfter : undefined;
+            if (wait) startCooldown(wait);
+            else if (message.includes("try again later")) startCooldown(60);
+            return;
         }
+        startCooldown(30);
+        setAttemptsLeft(action.payload.attemptsLeft || 3);
+        setOtp(["", "", "", ""]);
+        setStep("otp");
     };
 
     const handleVerifyOTP = async (code: string) => {
@@ -248,7 +261,7 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
                 setTimeout(() => {
                     setStep("input");
                     setOtp(["", "", "", ""]);
-                    setResendCooldown(300);
+                    startCooldown(300);
                 }, 2000);
             }
         }
@@ -446,7 +459,7 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
                             {displayError && <ErrorText message={displayError} />}
                             {resendCooldown > 0 && (
                                 <p className="text-[13px] text-amber-700 font-medium mb-3">
-                                    Please wait {resendCooldown}s before requesting a new OTP
+                                    Please wait {formatWait(resendCooldown)} before requesting a new OTP
                                 </p>
                             )}
                             <button
@@ -525,7 +538,7 @@ export default function AuthModal({ isOpen, onClose, storeId, shopName = "Store"
                                     disabled={authLoading || resendCooldown > 0}
                                     className="text-[#191919] font-bold hover:underline disabled:text-gray-400 disabled:no-underline"
                                 >
-                                    {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : "Resend OTP"}
+                                    {resendCooldown > 0 ? `Resend OTP in ${formatWait(resendCooldown)}` : "Resend OTP"}
                                 </button>
                             </div>
                         </div>

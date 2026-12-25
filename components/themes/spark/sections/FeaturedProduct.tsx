@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "@/components/shared/StoreLink";
 import { getApi } from "@/lib/client-api";
-import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { addToCart, addToGuestCart, fetchCart, fetchGuestCart } from "@/redux/slices/userSlice";
+import { useAppDispatch } from "@/redux/hooks";
+import { addItemToCart } from "@/redux/addItemToCart";
 import { calculateProductTax } from "@/utils/taxCalculator";
 import type { SparkFeaturedProductSettings } from "../sparkConfig";
 import type { ProductDetail, ProductVariant, TaxSettings } from "@/types/storefront";
@@ -64,7 +64,6 @@ function placeholderProduct(): FeaturedProductDetail {
 export default function FeaturedProduct({ settings, storeId, globalTax, initialProduct = null, isEditorPreview = false }: FeaturedProductProps) {
     const { format } = useStoreCurrency();
     const dispatch = useAppDispatch();
-    const { isAuthenticated } = useAppSelector((state) => state.user);
     const { openCart } = useSparkCart();
     const [product, setProduct] = useState<FeaturedProductDetail | null>(initialProduct);
     const [quantity, setQuantity] = useState(1);
@@ -194,13 +193,7 @@ export default function FeaturedProduct({ settings, storeId, globalTax, initialP
         if (adding) return;
         setAdding(true);
         try {
-            if (isAuthenticated) {
-                await dispatch(addToCart({ storeId, productId: displayProduct.productId, quantity })).unwrap();
-                dispatch(fetchCart({ storeId }));
-            } else {
-                await dispatch(addToGuestCart({ storeId, productId: displayProduct.productId, quantity })).unwrap();
-                dispatch(fetchGuestCart({ storeId }));
-            }
+            await dispatch(addItemToCart({ storeId, productId: displayProduct.productId, quantity }));
             openCart();
             setAdded(true);
             setTimeout(() => setAdded(false), 1500);

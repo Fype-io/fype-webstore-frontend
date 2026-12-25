@@ -13,7 +13,8 @@ import AuthModal from "@/components/shared/AuthModal";
 import { calculateProductTax } from "@/utils/taxCalculator";
 import { resolveCustomLink } from "@/utils/resolveCustomLink";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { addToCart, addToGuestCart, addToWishlist, fetchCart, fetchGuestCart, removeFromWishlist } from "@/redux/slices/userSlice";
+import { addItemToCart } from "@/redux/addItemToCart";
+import { addToWishlist, removeFromWishlist } from "@/redux/slices/userSlice";
 import SparkHeaderShell from "./SparkHeaderShell";
 import { sparkLayoutStyle } from "./sparkLayout";
 import { useSparkCart } from "./SparkCartContext";
@@ -140,6 +141,7 @@ export default function ProductDetailsPage({ shop, navPages, allPages, product, 
     const [quantity, setQuantity] = useState(1);
     const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
     const [cartMessage, setCartMessage] = useState<string | null>(null);
+    const [adding, setAdding] = useState(false);
     const [optionError, setOptionError] = useState(false);
 
     const selectedVariant = useMemo(() => {
@@ -260,25 +262,23 @@ export default function ProductDetailsPage({ shop, navPages, allPages, product, 
     };
 
     const handleAddToCart = async () => {
-        if (!displayData.available || isEditorPreview || !product) return;
+        if (adding || !displayData.available || isEditorPreview || !product) return;
         if (hasVariants && !selectedVariant) {
             setOptionError(true);
             return;
         }
         const variantId = hasVariants && selectedVariant ? selectedVariant.variantId : undefined;
 
+        setAdding(true);
+        setCartMessage(null);
         try {
-            if (isAuthenticated) {
-                await dispatch(addToCart({ storeId: shop.shopId, productId: product.productId, variantId, quantity })).unwrap();
-                dispatch(fetchCart({ storeId: shop.shopId }));
-            } else {
-                await dispatch(addToGuestCart({ storeId: shop.shopId, productId: product.productId, variantId, quantity })).unwrap();
-                dispatch(fetchGuestCart({ storeId: shop.shopId }));
-            }
+            await dispatch(addItemToCart({ storeId: shop.shopId, productId: product.productId, variantId, quantity }));
             openCart();
             setCartMessage("Added to cart");
         } catch {
             setCartMessage("Could not add to cart");
+        } finally {
+            setAdding(false);
         }
     };
 
@@ -459,12 +459,12 @@ export default function ProductDetailsPage({ shop, navPages, allPages, product, 
                         <button
                             type="button"
                             onClick={handleAddToCart}
-                            disabled={!displayData.available || isEditorPreview}
+                            disabled={adding || !displayData.available || isEditorPreview}
                             className={`flex-1 min-w-0 py-4 px-3 text-sm sm:text-base rounded-xl font-medium tracking-wide transition-colors shadow-lg active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed spark-font-body ${
                                 displayData.available ? "bg-black text-white hover:bg-gray-900" : "bg-gray-200 text-gray-400 cursor-not-allowed"
                             }`}
                         >
-                            {displayData.available ? "Add to Cart" : "Out of Stock"}
+                            {!displayData.available ? "Out of Stock" : adding ? "Adding…" : "Add to Cart"}
                         </button>
                         {showWishlist && (
                             <button

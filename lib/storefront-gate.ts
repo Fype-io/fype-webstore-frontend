@@ -19,12 +19,15 @@ const PREVIEW_TOKEN_TYPE = "storefront_preview";
 // Request headers only the middleware may set. It deletes whatever a client
 // sent under these names before setting its own.
 export const PREVIEW_TOKEN_HEADER = "x-sf-preview-token";
+/** Set by the middleware on pages whose address must not reach tracking scripts. */
+export const NO_TAGS_HEADER = "x-no-tags";
 export const INTERNAL_REQUEST_HEADERS = [
     "x-shop-id",
     "x-store-domain",
     "x-theme-id",
     "x-editor-preview",
     PREVIEW_TOKEN_HEADER,
+    NO_TAGS_HEADER,
 ] as const;
 
 async function tokenFor(token: string | null | undefined, type: string, shopId: string, secret: string | null) {

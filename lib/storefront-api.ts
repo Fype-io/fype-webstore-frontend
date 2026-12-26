@@ -430,3 +430,22 @@ export async function getPageBySlug(apiBaseUrl: string, storeId: string, slug: s
         throw error;
     }
 }
+
+/** What the backend shows anyone holding the link of a WhatsApp message: no name, address, price or payment. */
+export interface OrderStatusSummary {
+    orderNumber: string;
+    placedAt: string;
+    status: string;
+    estimatedDelivery: string | null;
+    items: { name: string; image: string | null; quantity: number; options: Record<string, string> }[];
+    shipments: { carrier: string | null; trackingNumber: string; status: string; updates: { status: string; at: string | null }[] }[];
+}
+
+/** Null when the link is unknown to this store. Throws when the backend can't answer, so that isn't shown as "not found". */
+export async function getOrderStatus(apiBaseUrl: string, storeId: string, code: string): Promise<OrderStatusSummary | null> {
+    const url = `${apiBaseUrl}/commerce/${encodeURIComponent(storeId)}/order-status/${encodeURIComponent(code)}`;
+    const res = await fetch(url, { headers: { "Content-Type": "application/json" }, cache: "no-store" });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new RequestFailed(res.status, "order-status");
+    return ((await res.json()) as { data: { order: OrderStatusSummary } }).data.order;
+}

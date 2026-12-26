@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { loadTheme, resolveThemeSlug } from "@/lib/theme";
 import { getApiBaseUrl, getShopByDomain, getTheme } from "@/lib/storefront-api";
+import { NO_TAGS_HEADER } from "@/lib/storefront-gate";
 import { enforceStorefrontPassword } from "@/lib/enforce-storefront-password";
 import { isVerifiedEditorPreview } from "@/lib/editor-preview-server";
 import { EDITOR_PREVIEW_MARKER_ID } from "@/lib/editor-preview";
@@ -62,7 +63,7 @@ export default async function StorefrontLayout({ children }: { children: React.R
     const editorAdminOrigins = editorPreview ? await getEditorAdminOrigins() : [];
     // One Meta Pixel (connected, else the pasted one), GTM, and whether the cookie banner is needed (Cloudflare's
     // visitor country decides "Automatic").
-    const tracking = resolveTrackingConfig(shop, { editorPreview, country: headersList.get("cf-ipcountry") });
+    const tracking = resolveTrackingConfig(shop, { noTags: editorPreview || headersList.has(NO_TAGS_HEADER), country: headersList.get("cf-ipcountry") });
 
     return (
         <>

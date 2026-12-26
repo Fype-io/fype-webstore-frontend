@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Script from "next/script";
 import { loadTheme, resolveThemeSlug } from "@/lib/theme";
 import { getApiBaseUrl, getShopByDomain, getTheme } from "@/lib/storefront-api";
+import { NO_TAGS_HEADER } from "@/lib/storefront-gate";
 import { enforceStorefrontPassword } from "@/lib/enforce-storefront-password";
 import { isVerifiedEditorPreview } from "@/lib/editor-preview-server";
 import { EDITOR_PREVIEW_MARKER_ID } from "@/lib/editor-preview";
@@ -67,8 +68,10 @@ export default async function StorefrontLayout({ children }: { children: React.R
     const editorPreview = shop ? await isVerifiedEditorPreview(shop.shopId) : false;
     // The client checks editor messages against these (lib/editor-preview.ts).
     const editorAdminOrigins = editorPreview ? await getEditorAdminOrigins() : [];
-    const showMetaPixel = !editorPreview && !!metaPixelId && META_PIXEL_ID_PATTERN.test(metaPixelId);
-    const showGtm = !editorPreview && !!gtmContainerId && GTM_CONTAINER_ID_PATTERN.test(gtmContainerId);
+    // No tags in the theme editor's preview, nor on an order status page: its address is the key to that order.
+    const noTags = editorPreview || headersList.has(NO_TAGS_HEADER);
+    const showMetaPixel = !noTags && !!metaPixelId && META_PIXEL_ID_PATTERN.test(metaPixelId);
+    const showGtm = !noTags && !!gtmContainerId && GTM_CONTAINER_ID_PATTERN.test(gtmContainerId);
 
     return (
         <>

@@ -29,6 +29,8 @@ import CheckoutHeader from "./CheckoutHeader";
 import DeliveryAddressCard from "./DeliveryAddressCard";
 import PaymentMethodList from "./PaymentMethodList";
 import PaymentSummaryCard from "./PaymentSummaryCard";
+import CouponBox from "./CouponBox";
+import { useCheckoutCoupons } from "@/hooks/useCheckoutCoupons";
 import StripeExpressCheckout, { enabledWallets, stripeWalletMethods, walletOf, type StripeExpressConfig, type WalletAvailability } from "./StripeExpressCheckout";
 import SelectAddressPanel from "./SelectAddressPanel";
 import {
@@ -159,7 +161,17 @@ export default function CheckoutView({
     const [prevAddresses, setPrevAddresses] = useState(addresses);
     const lastCallRef = useRef<{ cartHash: string | null; pincode: string | null }>({ cartHash: null, pincode: null });
 
-    const shippingCost = hasDeliveryApp || hasManualShipping ? (shipmentState.deliveryCharge ?? cart?.shipping ?? 0) : (cart?.shipping ?? 0);
+    // Coupons: while any is applied, the server's totals replace the ones worked out below.
+    const couponBasis = cart?.items.length
+        ? JSON.stringify([getCartHash(cart.items), cart.subtotal, selectedAddress && [selectedAddress.postalCode, selectedAddress.city, selectedAddress.state, selectedAddress.country]])
+        : null;
+    const coupons = useCheckoutCoupons(storeId, isAuthenticated ? couponBasis : null, selectedAddress as unknown as Record<string, unknown> | null);
+    const quote = coupons.quote;
+    const couponCodes = coupons.codes;
+    // The coupons cover everything: the order is placed without a payment.
+    const freeOrder = !!quote && quote.shippingKnown && quote.total <= 0;
+
+    const shippingCost = quote?.shippingKnown ? quote.shipping : hasDeliveryApp || hasManualShipping ? (shipmentState.deliveryCharge ?? cart?.shipping ?? 0) : (cart?.shipping ?? 0);
     // COD needs a logistics app that collects the cash, then follows the store's
     // setting (on/off, minimum order value); a store that never saved it keeps the
     // old rule: COD only when no online gateway is active.
@@ -169,13 +181,13 @@ export default function CheckoutView({
     const cartShippingTax = cart?.shippingTax || 0;
     // Only a charge that differs from the cart's own shipping brings new tax; the same charge is already in the cart's tax and tax lines.
     const shippingRatedHere = (hasDeliveryApp || hasManualShipping) && shipmentState.deliveryCharge !== null && shipmentState.deliveryCharge !== (cart?.shipping ?? 0);
-    const shippingTax = shippingRatedHere ? shipmentState.shippingTax || 0 : cartShippingTax;
+    const shippingTax = quote ? quote.shippingTax : shippingRatedHere ? shipmentState.shippingTax || 0 : cartShippingTax;
     // An API that returns itemTaxLines has the shipping tax out of the per-type lines, so it is always shown as its own row;
     // an older one has it inside them, and only a charge rated here is shown separately.
-    const summaryTaxLines = cart?.itemTaxLines ?? cart?.taxLines;
-    const showShippingTaxRow = cart?.itemTaxLines !== undefined || shippingRatedHere;
-    const taxTotal = (cart?.tax || 0) - cartShippingTax + shippingTax;
-    const orderTotal = (cart?.subtotal || 0) + taxTotal + shippingCost - (cart?.discount || 0);
+    const summaryTaxLines = quote ? quote.taxLines : cart?.itemTaxLines ?? cart?.taxLines;
+    const showShippingTaxRow = !!quote || cart?.itemTaxLines !== undefined || shippingRatedHere;
+    const taxTotal = quote ? quote.tax : (cart?.tax || 0) - cartShippingTax + shippingTax;
+    const orderTotal = quote ? quote.total : (cart?.subtotal || 0) + taxTotal + shippingCost - (cart?.discount || 0);
     const showCod = codAvailability(cod, hasPaymentGateway, orderTotal, shipmentProvider).offered;
     // COD is the only way to pay: chosen automatically, no method picker needed.
     const codOnly = showCod && !hasPaymentGateway;
@@ -325,9 +337,10 @@ export default function CheckoutView({
                         tax: taxTotal,
                         shipping: shippingCost,
                         // The backend prices the order itself; COD adds the store's COD charge there too.
-                        total: (cart.subtotal || 0) + taxTotal + shippingCost - (cart.discount || 0) + (paymentMethod === "cod" ? codCharge : 0),
+                        total: orderTotal + (paymentMethod === "cod" ? codCharge : 0),
                         estimatedDelivery: tatInfo?.deliveryDate || null,
                         ...(gateway && gatewayRef ? { gateway, gatewayRef } : {}),
+                        ...(couponCodes.length ? { couponCodes } : {}),
                         tracking: orderTrackingPayload(),
                     },
                 })
@@ -340,6 +353,7 @@ export default function CheckoutView({
             router.push(orderHref(order));
         } catch (error) {
             setOrderError(typeof error === "string" ? error : "Couldn't place your order. Please try again.");
+            if (couponCodes.length) coupons.recheck();
         } finally {
             setProcessingOrder(false);
         }
@@ -383,6 +397,10 @@ export default function CheckoutView({
             return;
         }
 
+        if (freeOrder) {
+            await handleCreateOrder("free");
+            return;
+        }
         if (orderNow) {
             await handleCreateOrder("manual");
             return;
@@ -395,7 +413,7 @@ export default function CheckoutView({
         }
 
         if (!user || !method) return;
-        const totalAmount = (cart.subtotal || 0) + taxTotal + shippingCost - (cart.discount || 0);
+        const totalAmount = orderTotal;
         if (totalAmount <= 0) return;
 
         // A wallet pays from Stripe's own button, which replaces this one when it's chosen.
@@ -422,10 +440,12 @@ export default function CheckoutView({
                 billingAddress: selectedAddress as unknown as Record<string, unknown>,
                 userDetails: { name: `${user.firstName || ""} ${user.lastName || ""}`.trim() || "Customer", email: user.email || "", phone: user.phone || "" },
                 methodId: method,
+                ...(couponCodes.length ? { couponCodes } : {}),
             });
             await handleCreateOrder(gatewayKey, gatewayKey, gatewayRef);
         } catch (error) {
             setOrderError(error instanceof Error ? error.message : "Payment failed. Please try again.");
+            if (couponCodes.length) coupons.recheck();
         }
     };
 
@@ -540,10 +560,10 @@ export default function CheckoutView({
         );
     }
 
-    const total = (cart.subtotal || 0) + taxTotal + shippingCost - (cart.discount || 0);
+    const total = orderTotal;
     // Cash on delivery chosen (or the only way to pay): the summary shows the store's COD charge.
-    const codFee = codOnly || selectedPaymentMethod === "cod" ? codCharge : 0;
-    const shippingDisplay = hasDeliveryApp || hasManualShipping ? shipmentState.deliveryCharge : shippingCost;
+    const codFee = !freeOrder && (codOnly || selectedPaymentMethod === "cod") ? codCharge : 0;
+    const shippingDisplay = quote?.shippingKnown ? quote.shipping : hasDeliveryApp || hasManualShipping ? shipmentState.deliveryCharge : shippingCost;
     // The wallet rows need Stripe.js, the store currency and a positive total to learn
     // whether this device can use them; paying also needs a signed-in shopper and an address.
     const canCheckWallets =
@@ -561,15 +581,16 @@ export default function CheckoutView({
                 wallet={selectedWallet}
                 shippingAddress={selectedAddress as unknown as Record<string, unknown>}
                 billingAddress={selectedAddress as unknown as Record<string, unknown>}
-                disabled={isCalculatingShipping || processingOrder}
+                couponCodes={couponCodes}
+                disabled={isCalculatingShipping || processingOrder || coupons.checking}
                 beforePay={checkCartStock}
                 onPaid={(gatewayRef) => handleCreateOrder("stripe", "stripe", gatewayRef)}
                 onError={setOrderError}
             />
         ) : null;
     // No address doesn't disable the buttons: clicking them shows ADDRESS_REQUIRED_MESSAGE instead.
-    const ctaDisabled = notServiceable || isCalculatingShipping || processingOrder || isPaymentLoading;
-    const desktopPlaceDisabled = ctaDisabled || (!codOnly && !orderNow && !selectedPaymentMethod);
+    const ctaDisabled = notServiceable || isCalculatingShipping || coupons.checking || processingOrder || isPaymentLoading;
+    const desktopPlaceDisabled = ctaDisabled || (!codOnly && !orderNow && !freeOrder && !selectedPaymentMethod);
 
     const checkoutMain = (
         <div className={`${view !== "checkout" ? "hidden md:flex" : "flex"} min-h-[100dvh] h-[100dvh] md:h-auto bg-gray-100 justify-center font-sans md:py-8 md:px-4`}>
@@ -612,7 +633,24 @@ export default function CheckoutView({
                             />
                         </div>
 
-                        {orderNow ? (
+                        <CouponBox
+                            codes={couponCodes}
+                            quote={quote}
+                            typed={coupons.typed}
+                            checking={coupons.checking}
+                            error={coupons.error}
+                            disabled={processingOrder}
+                            onType={coupons.setTyped}
+                            onApply={coupons.apply}
+                            onRemove={coupons.remove}
+                        />
+
+                        {freeOrder ? (
+                            <section className="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-4 sm:p-5 flex flex-col gap-2 md:mt-5">
+                                <h2 className="text-[16px] sm:text-lg font-bold text-gray-800 tracking-tight">Payment</h2>
+                                <p className="text-gray-500 text-[13px] sm:text-sm font-medium">Your coupon covers this order. There is nothing to pay.</p>
+                            </section>
+                        ) : orderNow ? (
                             <section className="bg-white rounded-2xl border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.04)] p-4 sm:p-5 flex flex-col gap-2 md:mt-5">
                                 <h2 className="text-[16px] sm:text-lg font-bold text-gray-800 tracking-tight">Payment</h2>
                                 <p className="text-gray-500 text-[13px] sm:text-sm font-medium">{ORDER_NOW_NOTE}</p>
@@ -648,12 +686,12 @@ export default function CheckoutView({
                     </div>
 
                     <CheckoutCta
-                        label={orderNow ? "Order now" : "Proceed to pay"}
+                        label={freeOrder ? "Place order" : orderNow ? "Order now" : "Proceed to pay"}
                         disabled={ctaDisabled}
                         loading={processingOrder || isPaymentLoading}
                         onClick={() => {
                             if (!requireAddress()) return;
-                            if (orderNow) {
+                            if (freeOrder || orderNow) {
                                 handlePlaceOrder(null);
                                 return;
                             }
@@ -675,7 +713,7 @@ export default function CheckoutView({
                             taxLabel={cart.taxLabel}
                             taxLines={summaryTaxLines}
                             shippingTax={showShippingTaxRow ? shippingTax : 0}
-                            discount={cart.discount}
+                            discount={quote ? quote.discount : cart.discount}
                             shipping={shippingDisplay}
                             shippingCalculating={isCalculatingShipping}
                             codCharge={codFee}
@@ -687,7 +725,7 @@ export default function CheckoutView({
                         ) : (
                             <CheckoutCta
                                 boxed
-                                label={orderNow ? "Order now" : "Place order"}
+                                label={orderNow && !freeOrder ? "Order now" : "Place order"}
                                 disabled={desktopPlaceDisabled}
                                 loading={processingOrder || isPaymentLoading}
                                 onClick={() => {

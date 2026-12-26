@@ -15,33 +15,33 @@ const clearCookies = () => {
 
 describe("resolveTrackingConfig", () => {
     it("uses the connected Meta Pixel when sales measurement is on, never both Pixels", () => {
-        const c = resolveTrackingConfig(shop({ metaPixel: { enabled: true, pixelId: "1111111111" }, meta: { pixelId: "2222222222", signals: true } }), { editorPreview: false });
+        const c = resolveTrackingConfig(shop({ metaPixel: { enabled: true, pixelId: "1111111111" }, meta: { pixelId: "2222222222", signals: true } }), { noTags: false });
         expect(c).toMatchObject({ metaPixelId: "2222222222", metaPixelSource: "connected" });
     });
 
     it("falls back to the pasted Pixel ID (old Meta Pixel app) when not connected or sales measurement is off", () => {
-        expect(resolveTrackingConfig(shop({ metaPixel: { enabled: true, pixelId: "1111111111" } }), { editorPreview: false }))
+        expect(resolveTrackingConfig(shop({ metaPixel: { enabled: true, pixelId: "1111111111" } }), { noTags: false }))
             .toMatchObject({ metaPixelId: "1111111111", metaPixelSource: "pasted" });
-        expect(resolveTrackingConfig(shop({ metaPixel: { enabled: true, pixelId: "1111111111" }, meta: { pixelId: "2222222222", signals: false } }), { editorPreview: false }))
+        expect(resolveTrackingConfig(shop({ metaPixel: { enabled: true, pixelId: "1111111111" }, meta: { pixelId: "2222222222", signals: false } }), { noTags: false }))
             .toMatchObject({ metaPixelId: "1111111111", metaPixelSource: "pasted" });
     });
 
     it("loads nothing invalid, nothing switched off, and nothing in the theme editor preview", () => {
-        expect(resolveTrackingConfig(shop({ metaPixel: { enabled: true, pixelId: "abc" }, googleTagManager: { enabled: true, containerId: "bad" } }), { editorPreview: false }))
+        expect(resolveTrackingConfig(shop({ metaPixel: { enabled: true, pixelId: "abc" }, googleTagManager: { enabled: true, containerId: "bad" } }), { noTags: false }))
             .toMatchObject({ metaPixelId: undefined, gtmContainerId: undefined });
-        expect(resolveTrackingConfig(shop({ metaPixel: { enabled: false, pixelId: "1111111111" } }), { editorPreview: false }).metaPixelId).toBeUndefined();
-        expect(resolveTrackingConfig(shop({ meta: { pixelId: "2222222222" }, googleTagManager: { enabled: true, containerId: "GTM-ABC123" } }), { editorPreview: true }))
+        expect(resolveTrackingConfig(shop({ metaPixel: { enabled: false, pixelId: "1111111111" } }), { noTags: false }).metaPixelId).toBeUndefined();
+        expect(resolveTrackingConfig(shop({ meta: { pixelId: "2222222222" }, googleTagManager: { enabled: true, containerId: "GTM-ABC123" } }), { noTags: true }))
             .toEqual({ consentMode: "auto", consentRequired: false });
     });
 
     it("banner: Automatic only in the EU, EEA and UK; Always show; Don't show", () => {
         const m = (consent?: "auto" | "on" | "off") => shop({ meta: { pixelId: "2222222222", consent } });
-        expect(resolveTrackingConfig(m("auto"), { editorPreview: false, country: "DE" }).consentRequired).toBe(true);
-        expect(resolveTrackingConfig(m("auto"), { editorPreview: false, country: "gb" }).consentRequired).toBe(true);
-        expect(resolveTrackingConfig(m("auto"), { editorPreview: false, country: "IN" }).consentRequired).toBe(false);
-        expect(resolveTrackingConfig(m(undefined), { editorPreview: false, country: null }).consentRequired).toBe(false);
-        expect(resolveTrackingConfig(m("on"), { editorPreview: false, country: "IN" }).consentRequired).toBe(true);
-        expect(resolveTrackingConfig(m("off"), { editorPreview: false, country: "FR" }).consentRequired).toBe(false);
+        expect(resolveTrackingConfig(m("auto"), { noTags: false, country: "DE" }).consentRequired).toBe(true);
+        expect(resolveTrackingConfig(m("auto"), { noTags: false, country: "gb" }).consentRequired).toBe(true);
+        expect(resolveTrackingConfig(m("auto"), { noTags: false, country: "IN" }).consentRequired).toBe(false);
+        expect(resolveTrackingConfig(m(undefined), { noTags: false, country: null }).consentRequired).toBe(false);
+        expect(resolveTrackingConfig(m("on"), { noTags: false, country: "IN" }).consentRequired).toBe(true);
+        expect(resolveTrackingConfig(m("off"), { noTags: false, country: "FR" }).consentRequired).toBe(false);
     });
 });
 

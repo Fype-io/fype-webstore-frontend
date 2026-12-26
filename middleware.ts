@@ -3,6 +3,7 @@ import { resolveTenant } from "@/lib/tenant";
 import {
     EDITOR_PREVIEW_COOKIE,
     INTERNAL_REQUEST_HEADERS,
+    NO_TAGS_HEADER,
     PREVIEW_TOKEN_HEADER,
     PREVIEW_TOKEN_PARAM,
     STOREFRONT_UNLOCK_COOKIE,
@@ -30,8 +31,10 @@ function isStoreIndependentPath(pathname: string): boolean {
     return pathname.startsWith("/theme-preview") || pathname.startsWith("/api/");
 }
 
+// An order status address holds the code that opens it: Meta Pixel and Google tags would send it on.
+const ORDER_STATUS_PREFIX = "/o/";
 const STOREFRONT_PASSWORD_PATH = "/storefront-password";
-const PRIVATE_PATHS = [STOREFRONT_PASSWORD_PATH, "/checkout", "/accounts", "/profile", "/addresses", "/orders", "/wishlist"];
+const PRIVATE_PATHS = [STOREFRONT_PASSWORD_PATH, "/checkout", "/accounts", "/profile", "/addresses", "/orders", "/o", "/wishlist"];
 
 // The password page, pages about one shopper, and every staging store stay out of search results. Sent as a header
 // and not blocked in robots.txt: a blocked page is never read again, so one already listed would stay listed.
@@ -85,6 +88,7 @@ export async function middleware(request: NextRequest) {
     // read them as the middleware's word.
     const requestHeaders = new Headers(request.headers);
     for (const name of INTERNAL_REQUEST_HEADERS) requestHeaders.delete(name);
+    if (request.nextUrl.pathname.startsWith(ORDER_STATUS_PREFIX)) requestHeaders.set(NO_TAGS_HEADER, "1");
     if (tenant) {
         requestHeaders.set("x-shop-id", tenant.shopId);
         requestHeaders.set("x-store-domain", tenant.storeDomain);

@@ -19,7 +19,7 @@ export default async function CheckoutLayout({ children }: { children: React.Rea
     await enforceStorefrontPassword(shop);
 
     // Checkout records its steps too (checkout started, purchase): same tags and banner as the storefront.
-    const tracking = resolveTrackingConfig(shop, { editorPreview: false, country: headersList.get("cf-ipcountry") });
+    const tracking = resolveTrackingConfig(shop, { noTags: false, country: headersList.get("cf-ipcountry") });
 
     return (
         <>

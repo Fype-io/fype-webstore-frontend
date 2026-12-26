@@ -29,15 +29,15 @@ export interface TrackingConfig {
     consentRequired: boolean;
 }
 
-export function resolveTrackingConfig(shop: ShopIdentity | null, opts: { editorPreview: boolean; country?: string | null }): TrackingConfig {
+export function resolveTrackingConfig(shop: ShopIdentity | null, opts: { noTags: boolean; country?: string | null }): TrackingConfig {
     const marketing = shop?.settings?.marketing;
     const meta = marketing?.meta;
     const consentMode: ConsentMode = meta?.consent === "on" || meta?.consent === "off" ? meta.consent : "auto";
     const country = (opts.country ?? "").toUpperCase();
     const consentRequired = consentMode === "on" || (consentMode === "auto" && CONSENT_COUNTRIES.has(country));
     // The theme customizer's verified preview loads no tags: its URL carries the preview token, and a merchant's
-    // editing isn't store traffic.
-    if (opts.editorPreview) return { consentMode, consentRequired: false };
+    // editing isn't store traffic. Nor does an order status page: its URL is the key to that order.
+    if (opts.noTags) return { consentMode, consentRequired: false };
 
     let metaPixelId: string | undefined;
     let metaPixelSource: TrackingConfig["metaPixelSource"];

@@ -23,6 +23,12 @@ function shipmentStatusText(status?: string): string {
     return "Not yet dispatched";
 }
 
+/** " (SUMMER20)": the coupons behind the discount, or behind the free shipping. */
+function couponsOf(order: Order, shipping: boolean): string {
+    const codes = (order.coupons ?? []).filter((c) => (c.type === "free_shipping") === shipping).map((c) => c.code);
+    return codes.length ? ` (${codes.join(", ")})` : "";
+}
+
 export default function OrderDetail({ order, storeId }: OrderDetailProps) {
     const { currency } = useStoreCurrency();
     // The order's own currency (saved since checkout became server-priced), else the store's.
@@ -125,12 +131,12 @@ export default function OrderDetail({ order, storeId }: OrderDetailProps) {
                                     </div>
                                 )}
                                 <div className="flex justify-between text-sm font-medium tracking-tight text-gray-600">
-                                    <span>Shipping</span>
+                                    <span>Shipping{couponsOf(order, true)}</span>
                                     {order.shipping > 0 ? <span>{money(order.shipping)}</span> : <span className="text-green-600 font-semibold">Free</span>}
                                 </div>
                                 {order.discount > 0 && (
                                     <div className="flex justify-between text-sm font-medium tracking-tight text-gray-600">
-                                        <span>Discount</span>
+                                        <span>Discount{couponsOf(order, false)}</span>
                                         <span className="text-red-500">-{money(order.discount)}</span>
                                     </div>
                                 )}

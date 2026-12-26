@@ -28,6 +28,7 @@ export interface GatewayOrderRequest {
     amount: number;
     shippingAddress: Record<string, unknown>;
     billingAddress?: Record<string, unknown>;
+    couponCodes?: string[];
 }
 
 interface PaymentVerificationResponse {
@@ -57,6 +58,7 @@ export async function createGatewayOrder(storeId: string, provider: string, requ
             amount: request.amount,
             shippingAddress: request.shippingAddress,
             ...(request.billingAddress ? { billingAddress: request.billingAddress } : {}),
+            ...(request.couponCodes?.length ? { couponCodes: request.couponCodes } : {}),
         });
 
         if (response.data.success) return response.data.data;

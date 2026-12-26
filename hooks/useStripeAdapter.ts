@@ -127,6 +127,7 @@ export function useStripeAdapter({ storeId, publishableKey }: UseStripeAdapterOp
                     amount: orderRef.amount,
                     shippingAddress: orderRef.shippingAddress,
                     ...(orderRef.billingAddress ? { billingAddress: orderRef.billingAddress } : {}),
+                    ...(orderRef.couponCodes?.length ? { couponCodes: orderRef.couponCodes } : {}),
                 });
                 if (!orderData || !orderData.clientSecret) {
                     throw new Error("Could not start the payment. Please try again.");

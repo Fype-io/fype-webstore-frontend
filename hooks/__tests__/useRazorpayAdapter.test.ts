@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { useRazorpayAdapter } from "../useRazorpayAdapter";
-import { createGatewayOrder, verifyGatewayPayment } from "@/lib/payment-api";
+import { closeGatewayPayment, createGatewayOrder, verifyGatewayPayment } from "@/lib/payment-api";
 
 vi.mock("@/lib/payment-api", () => ({
+    closeGatewayPayment: vi.fn(),
     createGatewayOrder: vi.fn(),
     verifyGatewayPayment: vi.fn(),
 }));
@@ -22,6 +23,7 @@ interface CapturedRazorpayOptions {
     prefill: Record<string, unknown>;
     handler: (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => Promise<void>;
     modal: { ondismiss: () => void };
+    timeout?: number;
 }
 
 const SHIPPING = { fullName: "Test User", addressLine1: "1 Test Street", city: "Kochi", state: "Kerala", postalCode: "682001", country: "India" };
@@ -100,6 +102,7 @@ describe("useRazorpayAdapter", () => {
         expect(capturedOptions!.key).toBe("rzp_test_key1");
         expect(capturedOptions!.amount).toBe(10000);
         expect(capturedOptions!.order_id).toBe("order_abc1");
+        expect(capturedOptions).not.toHaveProperty("timeout"); // an older backend sends no window
         expect(capturedOptions!.prefill).toEqual({ name: "Test User", email: "test@example.com", contact: "9999999999", method: "upi" });
         expect(rzpOpen).toHaveBeenCalled();
 
@@ -130,6 +133,8 @@ describe("useRazorpayAdapter", () => {
             orderId: "order_abc2",
             amount: 10000,
             currency: "INR",
+            checkoutId: "chk-2",
+            paymentWindowSeconds: 720,
             keyId: "rzp_test_key1",
         });
 
@@ -145,12 +150,15 @@ describe("useRazorpayAdapter", () => {
         const openPromise = result.current.open({ amount: 10000, shippingAddress: SHIPPING, userDetails: { name: "Test User", phone: "9999999999" } });
         const settled = openPromise.catch((e) => e); // mark as handled immediately, assert below
         await waitFor(() => expect(capturedOptions).toBeDefined());
+        expect(capturedOptions!.timeout).toBe(720); // the window closes before the held items come free
+        expect(closeGatewayPayment).not.toHaveBeenCalled();
 
         act(() => {
             capturedOptions!.modal.ondismiss();
         });
 
         await expect(settled).resolves.toEqual(new Error("Payment cancelled"));
+        expect(closeGatewayPayment).toHaveBeenCalledWith("store-1", "chk-2");
     });
 
     it("open() rejects when verification fails", async () => {

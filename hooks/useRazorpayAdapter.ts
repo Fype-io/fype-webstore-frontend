@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { createGatewayOrder, verifyGatewayPayment } from "@/lib/payment-api";
+import { closeGatewayPayment, createGatewayOrder, verifyGatewayPayment } from "@/lib/payment-api";
 import type { CheckoutGatewayAdapter, GatewayOpenResult, GatewayOrderRef, PaymentMethodOption } from "@/types/checkoutGateway";
 import { Building2 } from "lucide-react";
 import { createElement } from "react";
@@ -102,6 +102,8 @@ export function useRazorpayAdapter({ storeId, storeName }: UseRazorpayAdapterOpt
                             method: toRazorpayMethod(orderRef.methodId),
                         },
                         theme: { color: "#000000" },
+                        // Razorpay closes its window after this many seconds, before the held items come free.
+                        ...(orderData.paymentWindowSeconds ? { timeout: orderData.paymentWindowSeconds } : {}),
                         handler: async function (response: {
                             razorpay_order_id: string;
                             razorpay_payment_id: string;
@@ -133,6 +135,7 @@ export function useRazorpayAdapter({ storeId, storeName }: UseRazorpayAdapterOpt
                         modal: {
                             ondismiss: function () {
                                 setIsLoading(false);
+                                void closeGatewayPayment(storeId, orderData.checkoutId);
                                 reject(new Error("Payment cancelled"));
                             },
                         },

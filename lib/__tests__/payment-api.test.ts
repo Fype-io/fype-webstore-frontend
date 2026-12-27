@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AxiosError, AxiosHeaders } from "axios";
-import { createGatewayOrder } from "@/lib/payment-api";
+import { closeGatewayPayment, createGatewayOrder } from "@/lib/payment-api";
 import { getAuthToken, postApi } from "@/lib/client-api";
 import { payButtonLabel } from "@/hooks/useStripeAdapter";
 
@@ -45,6 +45,23 @@ describe("createGatewayOrder", () => {
     it("returns null without calling the API when the customer isn't logged in", async () => {
         vi.mocked(getAuthToken).mockReturnValue(null);
         expect(await createGatewayOrder("store-1", "razorpay", { amount: 1, shippingAddress: SHIPPING })).toBeNull();
+        expect(postApi).not.toHaveBeenCalled();
+    });
+});
+
+describe("closeGatewayPayment", () => {
+    beforeEach(() => {
+        vi.mocked(postApi).mockReset();
+    });
+
+    it("tells the backend which checkout was closed, and never throws", async () => {
+        vi.mocked(postApi).mockRejectedValue(new Error("offline"));
+        await expect(closeGatewayPayment("store-1", "chk-1")).resolves.toBeUndefined();
+        expect(postApi).toHaveBeenCalledWith("/commerce/store-1/orders/payment/close", { checkoutId: "chk-1" });
+    });
+
+    it("does nothing for an older backend that sent no checkout id", async () => {
+        await closeGatewayPayment("store-1", undefined);
         expect(postApi).not.toHaveBeenCalled();
     });
 });

@@ -4,6 +4,7 @@ import { shippingTaxLabel, taxLineLabel } from "@/utils/taxCalculator";
 import { useState } from "react";
 import Link from "@/components/shared/StoreLink";
 import type { Order } from "@/redux/slices/userSlice";
+import OrderInvoices from "./OrderInvoices";
 import OrderTracking from "./OrderTracking";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
 import { formatPrice } from "@/lib/currency";
@@ -144,6 +145,7 @@ export default function OrderDetail({ order, storeId }: OrderDetailProps) {
                                     <span className="text-base font-medium tracking-tight">Total Amount</span>
                                     <span className="text-2xl font-bold tracking-tight">{money(order.total)}</span>
                                 </div>
+                                <OrderInvoices storeId={storeId} orderId={order.orderId} />
                             </div>
                         </div>
                     </div>

@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { useStripeAdapter } from "../useStripeAdapter";
-import { createGatewayOrder, verifyGatewayPayment } from "@/lib/payment-api";
+import { closeGatewayPayment, createGatewayOrder, verifyGatewayPayment } from "@/lib/payment-api";
 import { loadStripe, type Stripe } from "@stripe/stripe-js";
 
 vi.mock("@/lib/payment-api", () => ({
+    closeGatewayPayment: vi.fn(),
     createGatewayOrder: vi.fn(),
     verifyGatewayPayment: vi.fn(),
 }));
@@ -164,6 +165,7 @@ describe("useStripeAdapter", () => {
         cancelButton.click();
 
         await expect(settled).resolves.toEqual(new Error("Payment cancelled"));
+        expect(closeGatewayPayment).toHaveBeenCalledTimes(1);
     });
 
     it("open() rejects when Stripe's own confirmPayment returns an error", async () => {

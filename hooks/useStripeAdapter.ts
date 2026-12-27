@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { loadStripe, type Stripe, type StripeElements } from "@stripe/stripe-js";
-import { createGatewayOrder, verifyGatewayPayment } from "@/lib/payment-api";
+import { closeGatewayPayment, createGatewayOrder, verifyGatewayPayment } from "@/lib/payment-api";
 import type { CheckoutGatewayAdapter, GatewayOpenResult, GatewayOrderRef, PaymentMethodOption } from "@/types/checkoutGateway";
 import { CURRENCY_LOCALE } from "@/lib/currency";
 
@@ -135,6 +135,7 @@ export function useStripeAdapter({ storeId, publishableKey }: UseStripeAdapterOp
 
                 const result = await collectStripePayment(stripe, orderData.clientSecret, payButtonLabel(orderData.amount, orderData.currency), orderData.wallets);
                 if (!result) {
+                    void closeGatewayPayment(storeId, orderData.checkoutId);
                     throw new Error("Payment cancelled");
                 }
 

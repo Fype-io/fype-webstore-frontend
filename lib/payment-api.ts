@@ -21,6 +21,8 @@ export interface GatewayOrderResponse {
     // Added by the server-priced checkout: the session reference and the totals
     // (major units) the amount was computed from.
     checkoutId?: string;
+    // How long the payment window may stay open: the backend keeps the items for this shopper a little longer than that.
+    paymentWindowSeconds?: number;
     totals?: { subtotal: number; tax: number; shipping: number; discount: number; total: number };
 }
 
@@ -91,5 +93,18 @@ export async function verifyGatewayPayment(
     } catch (error) {
         console.error(`${provider} payment verification failed:`, error);
         return null;
+    }
+}
+
+/**
+ * The shopper closed the payment window: the backend frees the items it kept for them in a few minutes instead of
+ * holding them for the full time. Best effort, nothing on screen depends on it.
+ */
+export async function closeGatewayPayment(storeId: string, checkoutId: string | undefined): Promise<void> {
+    if (!checkoutId) return;
+    try {
+        await postApi(`/commerce/${storeId}/orders/payment/close`, { checkoutId });
+    } catch {
+        // The items come free by themselves when their time runs out.
     }
 }

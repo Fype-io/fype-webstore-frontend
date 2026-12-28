@@ -28,6 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
     const faviconUrl = themeConfig?.theme_settings?.logo?.favicon_url;
 
     return {
+        verification: { google: shop.settings?.marketing?.googleSiteVerification },
         icons: faviconUrl
             ? {
                   icon: faviconUrl,

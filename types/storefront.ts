@@ -110,6 +110,8 @@ export interface ShopIdentity {
         marketing?: {
             metaPixel?: { enabled?: boolean; pixelId?: string };
             googleTagManager?: { enabled?: boolean; containerId?: string };
+            /** The tag that proves to Google that this webstore is the merchant's (Google app in the admin). */
+            googleSiteVerification?: string;
             // The Meta connection (Settings → Apps → Meta), only when connected: its Pixel, the cookie
             // banner mode and whether sales measurement is on. Never a token.
             meta?: { pixelId?: string; consent?: "auto" | "on" | "off"; signals?: boolean };

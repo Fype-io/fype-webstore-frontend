@@ -13,6 +13,7 @@ import SparkHeaderShell from "./SparkHeaderShell";
 import { sparkLayoutStyle } from "./sparkLayout";
 import { li } from "motion/react-client";
 import { isEditorMessage, isEditorPreview as isEditorPreviewFrame, postToEditor } from "@/lib/editor-preview";
+import StoreImage from "@/components/shared/StoreImage";
 
 const PLACEHOLDER_IMAGE = "https://i0.wp.com/mikeyarce.com/wp-content/uploads/2021/09/woocommerce-placeholder.png?ssl=1";
 
@@ -196,7 +197,7 @@ export default function SparkCollections({ initialConfig, shop, navItems, collec
                 {shownTiles.length > 0 ? (
                     <>
                     <div className={centerTiles ? `gap-y-8 ${centeredRow(tileColumns, "2rem")}` : `grid gap-8 ${gridClass}`}>
-                        {shownTiles.map((collection) => (
+                        {shownTiles.map((collection, index) => (
                             <Link
                                 key={`${collection.kind}:${collection._id}`}
                                 href={collection.kind === "group" ? `/collections?group=${encodeURIComponent(collection.slug)}` : `/collections/${collection.slug}`}
@@ -204,9 +205,8 @@ export default function SparkCollections({ initialConfig, shop, navItems, collec
                                 style={{ "--spark-name-hover": hoverColor } as React.CSSProperties}
                             >
                                 <div className="aspect-square bg-gray-50 rounded-2xl overflow-hidden mb-6 relative border border-gray-100 shadow-sm isolate">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
-                                        src={collection.thumbnailUrl || PLACEHOLDER_IMAGE}
+                                    <StoreImage
+                                        src={collection.thumbnailUrl || PLACEHOLDER_IMAGE} sizes="(max-width: 767px) 100vw, 33vw" eager={index < 3}
                                         alt={collection.name}
                                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                                     />

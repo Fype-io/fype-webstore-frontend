@@ -4,10 +4,13 @@ import { Fragment } from "react";
 import type { SparkImageWithTextBlock, SparkImageWithTextSettings } from "../sparkConfig";
 import { sanitizeRichText } from "@/lib/sanitizeRichText";
 import { resolveLink } from "../resolveLink";
+import StoreImage from "@/components/shared/StoreImage";
 
 type ButtonBlock = Extract<SparkImageWithTextBlock, { type: "Button" }>;
 
 interface ImageWithTextProps {
+    /** The first section of the page: its picture is the first thing to load. */
+    priority?: boolean;
     settings: SparkImageWithTextSettings;
     // Already filtered for hidden and in the merchant's chosen order — Image
     // is pulled out of the flow below (always independently positioned by
@@ -27,7 +30,7 @@ interface ImageWithTextProps {
 // Position X/Y are still real (applied as `object-position` below), just
 // editable via plain sliders in the property panel instead, same
 // simplification already made for Banner Slide's identical properties.
-export default function ImageWithText({ settings, blocks, isEditorPreview = false, activeBlockId = null, onBlockClick }: ImageWithTextProps) {
+export default function ImageWithText({ priority = false, settings, blocks, isEditorPreview = false, activeBlockId = null, onBlockClick }: ImageWithTextProps) {
     const imageBlock = blocks.find((b) => b.type === "Image");
     const nonImageBlocks = blocks.filter((b) => b.type !== "Image");
 
@@ -121,9 +124,8 @@ export default function ImageWithText({ settings, blocks, isEditorPreview = fals
                             }
                         >
                             {imageBlock.settings.image_url && (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                    src={imageBlock.settings.image_url}
+                                <StoreImage
+                                    src={imageBlock.settings.image_url} sizes="(max-width: 767px) 100vw, 50vw" priority={priority}
                                     alt=""
                                     className="absolute inset-0 w-full h-full object-cover select-none"
                                     style={{ objectPosition: `${imageBlock.settings.object_position_x}% ${imageBlock.settings.object_position_y}%` }}

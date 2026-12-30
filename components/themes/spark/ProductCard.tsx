@@ -10,6 +10,7 @@ import type { StorefrontProduct, TaxSettings } from "@/types/storefront";
 import { useSparkCart } from "./SparkCartContext";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
 import { productHref } from "@/lib/product-url";
+import StoreImage from "@/components/shared/StoreImage";
 
 const DEFAULT_PRODUCT_IMAGE =
     "https://i0.wp.com/mikeyarce.com/wp-content/uploads/2021/09/woocommerce-placeholder.png?ssl=1";
@@ -20,6 +21,8 @@ const DEFAULT_PRODUCT_IMAGE =
 const NEW_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface SparkProductCardProps {
+    /** In the first row of the page: its picture loads at once. */
+    eager?: boolean;
     product: StorefrontProduct;
     globalTax?: TaxSettings;
     shopName?: string;
@@ -46,6 +49,7 @@ interface SparkProductCardProps {
 // FeaturedCollection.tsx's FeaturedProductCard pattern, matching the
 // reference's Shop.tsx onAddToCart affordance this card was missing.
 export default function ProductCard({
+    eager,
     product,
     globalTax,
     shopName,
@@ -108,9 +112,8 @@ export default function ProductCard({
 
             <Link href={productHref(product, product.variantId)} className="block">
                 <div className="aspect-square bg-gray-50 border border-gray-100 rounded-xl overflow-hidden mb-5 relative isolate">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                        src={productImage}
+                    <StoreImage
+                        src={productImage} sizes="(max-width: 767px) 50vw, 25vw" eager={eager}
                         alt={product.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
                     />

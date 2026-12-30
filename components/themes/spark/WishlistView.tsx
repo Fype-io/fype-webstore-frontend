@@ -11,6 +11,7 @@ import { useSparkCart } from "./SparkCartContext";
 import type { StorefrontProduct } from "@/types/storefront";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
 import { productHref } from "@/lib/product-url";
+import StoreImage from "@/components/shared/StoreImage";
 
 interface WishlistViewProps {
     storeId?: string;
@@ -102,8 +103,7 @@ export default function WishlistView({ storeId }: WishlistViewProps) {
                             <div key={item.productId} className="group border border-gray-200 hover:border-black transition-all rounded-2xl overflow-hidden bg-white flex flex-col relative">
                                 <div className="aspect-square bg-gray-100 relative overflow-hidden">
                                     <Link href={productHref(item)} className="block h-full">
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img src={img} alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                                        <StoreImage src={img} sizes="(max-width: 767px) 50vw, 25vw" alt={item.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                                     </Link>
                                     {storeId && (
                                         <button

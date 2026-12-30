@@ -12,10 +12,13 @@ import { useSparkCart } from "../SparkCartContext";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
 import { productHref } from "@/lib/product-url";
 import { canBuy, productContinueSelling } from "@/lib/stock";
+import StoreImage from "@/components/shared/StoreImage";
 
 type FeaturedProductDetail = ProductDetail & { variants?: ProductVariant[] };
 
 interface FeaturedProductProps {
+    /** The first section of the page: its picture is the first thing to load. */
+    priority?: boolean;
     settings: SparkFeaturedProductSettings;
     storeId: string;
     globalTax?: TaxSettings;
@@ -61,7 +64,7 @@ function placeholderProduct(): FeaturedProductDetail {
 // single-product spotlight — and link to the PDP instead, same rule as
 // Featured Collection's Quick Add. Share stays decorative, matching the
 // reference exactly (its own Share button has no onClick either).
-export default function FeaturedProduct({ settings, storeId, globalTax, initialProduct = null, isEditorPreview = false }: FeaturedProductProps) {
+export default function FeaturedProduct({ priority = false, settings, storeId, globalTax, initialProduct = null, isEditorPreview = false }: FeaturedProductProps) {
     const { format } = useStoreCurrency();
     const dispatch = useAppDispatch();
     const { openCart } = useSparkCart();
@@ -214,8 +217,7 @@ export default function FeaturedProduct({ settings, storeId, globalTax, initialP
                     if (isPlaceholder) e.preventDefault();
                 }}
             >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image} alt={displayProduct.name} className="w-full h-full object-cover transition-transform duration-1000 ease-out lg:group-hover:scale-105" />
+                <StoreImage src={image} sizes="(max-width: 1023px) 100vw, 50vw" priority={priority} alt={displayProduct.name} className="w-full h-full object-cover transition-transform duration-1000 ease-out lg:group-hover:scale-105" />
             </Link>
         </div>
     );

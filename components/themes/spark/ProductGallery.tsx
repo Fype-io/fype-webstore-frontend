@@ -121,7 +121,8 @@ export default function ProductGallery({
                 imageLayout === "Main + Thumbnails Side" && !isMobile ? "flex-1 min-w-0" : "w-full"
             }`}
         >
-            <AnimatePresence mode="wait">
+            {/* The first picture is shown at once; a fade would hide it until the scripts load. */}
+            <AnimatePresence mode="wait" initial={false}>
                 <motion.img
                     key={current}
                     initial={{ opacity: 0 }}

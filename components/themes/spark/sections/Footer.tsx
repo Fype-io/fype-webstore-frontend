@@ -3,6 +3,7 @@
 import type { SparkFooterBlock, SparkFooterSettings, SparkThemeSettingsSocialMedia } from "../sparkConfig";
 import { sanitizeRichText } from "@/lib/sanitizeRichText";
 import { StoreYear } from "@/components/shared/StoreDate";
+import StoreImage from "@/components/shared/StoreImage";
 
 interface FooterProps {
     settings: SparkFooterSettings;
@@ -129,8 +130,7 @@ export default function Footer({
             <div className="max-w-7xl mx-auto">
                 {footerLogoUrl && (
                     <div className="mb-12 flex items-center shrink-0 overflow-hidden" style={{ width: `${footerLogoWidth}px` }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={footerLogoUrl} alt="Footer Logo" className="w-full h-auto max-h-16 object-contain" />
+                        <StoreImage src={footerLogoUrl} sizes={`${footerLogoWidth}px`} widths={[240, 480]} alt="Footer Logo" className="w-full h-auto max-h-16 object-contain" />
                     </div>
                 )}
                 <div className="grid gap-12 mb-20 grid-cols-2 md:grid-cols-5">

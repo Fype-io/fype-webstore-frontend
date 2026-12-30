@@ -6,9 +6,14 @@ import Link from "@/components/shared/StoreLink";
 import type { SparkBannerSlideBlock, SparkImageBannerSettings } from "../sparkConfig";
 import { sanitizeRichText } from "@/lib/sanitizeRichText";
 import { resolveLink } from "../resolveLink";
-import { MOBILE_IMAGE_MEDIA, toSrcSetUrl, useMobileMediaFlips } from "../mobileImage";
+import { useMobileMediaFlips } from "../mobileImage";
+import StoreImage from "@/components/shared/StoreImage";
+import { isResizable, resizedSrcSet, resizedUrl } from "@/lib/images";
+import BannerImage from "./BannerImage";
 
 interface BannerSliderProps {
+    /** The first section of the page: its picture is the first thing to load. */
+    priority?: boolean;
     settings: SparkImageBannerSettings;
     slides: SparkBannerSlideBlock[];
     // Editor-preview-only: lets the merchant click the current slide directly
@@ -29,7 +34,7 @@ interface BannerSliderProps {
 // convenience needing a postMessage drag protocol across the iframe
 // boundary) — Object Position X/Y is still fully editable via sliders in
 // the editor.
-export default function BannerSlider({ settings, slides, isEditorPreview = false, activeSlideId = null, onSlideClick }: BannerSliderProps) {
+export default function BannerSlider({ priority = false, settings, slides, isEditorPreview = false, activeSlideId = null, onSlideClick }: BannerSliderProps) {
     const [currentIndex, setCurrentIndex] = useState(0);
     const mobileMediaFlips = useMobileMediaFlips();
 
@@ -38,7 +43,12 @@ export default function BannerSlider({ settings, slides, isEditorPreview = false
     const slideImageUrls = slides.flatMap((slide) => [slide.settings.image_url, slide.settings.mobile_image_url]).filter(Boolean).join("\n");
     useEffect(() => {
         if (!isEditorPreview || !slideImageUrls) return;
-        for (const url of slideImageUrls.split("\n")) new Image().src = url;
+        for (const url of slideImageUrls.split("\n")) {
+            const image = new Image();
+            image.sizes = "100vw";
+            if (isResizable(url)) image.srcset = resizedSrcSet(url);
+            image.src = resizedUrl(url, 960);
+        }
     }, [isEditorPreview, slideImageUrls]);
 
     const activeSlideIndex = activeSlideId ? slides.findIndex((s) => s.id === activeSlideId) : -1;
@@ -156,7 +166,8 @@ export default function BannerSlider({ settings, slides, isEditorPreview = false
             }}
         >
             <div className={`relative w-full overflow-hidden ${inFlow ? "grid" : "flex flex-col"} ${(matchImage || originalSize) && !s.image_url ? "min-h-[550px] lg:min-h-[650px]" : inFlow ? "" : heightClass} ${isEditorPreview ? "group/block" : ""}`}>
-            <AnimatePresence mode={inFlow ? "popLayout" : "sync"}>
+            {/* The first banner of the page is shown at once, not faded in after the scripts load. */}
+            <AnimatePresence mode={inFlow ? "popLayout" : "sync"} initial={!priority}>
                 <motion.div
                     key={slide.id}
                     initial={{ opacity: 0 }}
@@ -174,29 +185,33 @@ export default function BannerSlider({ settings, slides, isEditorPreview = false
                         // <picture> so each device downloads only its own image.
                         // Keyed so a changed image or a breakpoint crossing
                         // remounts it (see useMobileMediaFlips).
-                        <picture className={inFlow ? (originalSize ? "contents" : "block h-full") : undefined} key={`${s.image_url}\n${s.mobile_image_url ?? ""}\n${mobileMediaFlips}`}>
-                            {s.mobile_image_url && <source media={MOBILE_IMAGE_MEDIA} srcSet={toSrcSetUrl(s.mobile_image_url)} />}
-                            <img
-                                src={s.image_url}
-                                alt=""
-                                draggable={false}
-                                className={
-                                    inFlow
-                                        ? originalSize
-                                            ? "block max-w-none w-auto h-auto shrink-0 select-none"
-                                            : "block w-full h-full select-none object-cover"
-                                        : `absolute inset-0 w-full h-full select-none ${objectFitClass}`
-                                }
-                                style={inFlow ? undefined : { objectPosition: `${s.object_position_x}% ${s.object_position_y}%` }}
-                            />
-                        </picture>
+                        <BannerImage
+                            key={`${s.image_url}
+${s.mobile_image_url ?? ""}
+${mobileMediaFlips}`}
+                            pictureClassName={inFlow ? (originalSize ? "contents" : "block h-full") : undefined}
+                            src={s.image_url}
+                            mobileSrc={s.mobile_image_url}
+                            priority={priority}
+                            keepSize={originalSize}
+                            draggable={false}
+                            className={
+                                inFlow
+                                    ? originalSize
+                                        ? "block max-w-none w-auto h-auto shrink-0 select-none"
+                                        : "block w-full h-full select-none object-cover"
+                                    : `absolute inset-0 w-full h-full select-none ${objectFitClass}`
+                            }
+                            style={inFlow ? undefined : { objectPosition: `${s.object_position_x}% ${s.object_position_y}%` }}
+                        />
                     ) : (
                         // Mobile image only: phones show it, wider screens keep
                         // the no-image look they had before it was added.
                         s.mobile_image_url && (
-                            // eslint-disable-next-line @next/next/no-img-element -- store-uploaded/arbitrary remote hero image, position/fit are runtime settings
-                            <img
+                                <StoreImage
                                 src={s.mobile_image_url}
+                                priority={priority}
+                                sizes="200vw"
                                 alt=""
                                 draggable={false}
                                 className={`absolute inset-0 w-full h-full select-none md:hidden ${objectFitClass}`}

@@ -10,6 +10,7 @@ import { useStoreDate } from "@/components/shared/StoreDate";
 import { formatPrice } from "@/lib/currency";
 import { orderHref } from "@/lib/order-url";
 import { orderStatusLabel, orderStatusTone, type OrderStatusTone } from "@/lib/order-status";
+import StoreImage from "@/components/shared/StoreImage";
 
 interface OrderListProps {
     storeId: string;
@@ -97,8 +98,7 @@ export default function OrderList({ storeId }: OrderListProps) {
                                 <div className="flex gap-4 items-center overflow-hidden min-w-0">
                                     <div className="w-16 h-20 bg-gray-100 rounded-md border border-gray-200 overflow-hidden shrink-0">
                                         {preview?.image ? (
-                                            // eslint-disable-next-line @next/next/no-img-element
-                                            <img src={preview.image} alt={preview.name} className="w-full h-full object-cover" />
+                                            <StoreImage src={preview.image} sizes="64px" widths={[240]} alt={preview.name} className="w-full h-full object-cover" />
                                         ) : null}
                                     </div>
                                     <div className="min-w-0">

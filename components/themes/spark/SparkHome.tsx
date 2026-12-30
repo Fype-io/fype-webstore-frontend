@@ -315,12 +315,16 @@ export default function SparkHome({
         ? announcementBar.settings.blocks.filter((b) => !b.hidden)
         : [];
 
-    const renderBodySection = (section: SparkBodySection) => {
+    // A first banner or slideshow is shown at once: a fade would hide it until the scripts load.
+    const isHeroSection = (section: SparkBodySection) => section.type === "image_banner" || section.type === "slideshow";
+
+    const renderBodySection = (section: SparkBodySection, isFirst: boolean) => {
         const activeBlockId = activeBlock?.sectionId === section.id ? activeBlock.id : null;
         switch (section.type) {
             case "image_banner":
                 return (
                     <BannerSlider
+                        priority={isFirst}
                         settings={section.settings}
                         slides={section.banner_slides.filter((s) => !s.hidden)}
                         isEditorPreview={isEditorPreview}
@@ -341,6 +345,7 @@ export default function SparkHome({
             case "featured_collection":
                 return (
                     <FeaturedCollection
+                        priority={isFirst}
                         settings={section.settings}
                         storeId={shop.shopId}
                         globalTax={shop.settings?.tax}
@@ -353,6 +358,7 @@ export default function SparkHome({
             case "featured_product":
                 return (
                     <FeaturedProduct
+                        priority={isFirst}
                         settings={section.settings}
                         storeId={shop.shopId}
                         globalTax={shop.settings?.tax}
@@ -373,6 +379,7 @@ export default function SparkHome({
             case "image_with_text":
                 return (
                     <ImageWithText
+                        priority={isFirst}
                         settings={section.settings}
                         blocks={section.blocks.filter((b) => !b.hidden)}
                         isEditorPreview={isEditorPreview}
@@ -383,6 +390,7 @@ export default function SparkHome({
             case "collection_list":
                 return (
                     <CollectionList
+                        priority={isFirst}
                         settings={section.settings}
                         storeId={shop.shopId}
                         initialCollections={initialCollectionListCollections[section.id] ?? []}
@@ -392,6 +400,7 @@ export default function SparkHome({
             case "slideshow":
                 return (
                     <Slideshow
+                        priority={isFirst}
                         settings={section.settings}
                         slides={section.blocks.filter((s) => !s.hidden)}
                         isEditorPreview={isEditorPreview}
@@ -442,11 +451,11 @@ export default function SparkHome({
                         id={`spark-section-${section.id}`}
                         key={section.id}
                         {...sectionProps(section.id)}
-                        {...sectionMotionProps}
+                        {...(index === 0 && isHeroSection(section) ? {} : sectionMotionProps)}
                         style={index === 0 && heroOverlap ? { marginTop: 0 } : undefined}
                     >
                         <SectionOutline label={BODY_SECTION_LABELS[section.type]} active={activeSection === section.id} isEditorPreview={isEditorPreview} />
-                        {renderBodySection(section)}
+                        {renderBodySection(section, index === 0)}
                     </motion.div>
             ))}
             {!footer.hidden && (

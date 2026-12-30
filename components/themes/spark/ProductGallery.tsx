@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
+import StoreImage, { useStoreImage } from "@/components/shared/StoreImage";
 
 interface SparkProductGalleryProps {
     images: string[];
@@ -77,6 +78,8 @@ export default function ProductGallery({
         };
     }, [isGalleryOpen]);
 
+    const { imgProps: mainImageProps } = useStoreImage(gallery[current], { sizes: "(max-width: 767px) 100vw, 50vw", priority: true });
+
     const newBadge = isNew ? (
         <span className="absolute top-4 left-4 bg-black text-white text-[10px] uppercase font-bold px-2 py-1 rounded-sm tracking-wider z-10">
             New
@@ -100,8 +103,7 @@ export default function ProductGallery({
                         current === idx && !isLast ? "border-black" : "border-transparent"
                     }`}
                 >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={img} alt={`${productName} ${idx + 1}`} className="w-full h-full object-cover" />
+                    <StoreImage src={img} alt={`${productName} ${idx + 1}`} className="w-full h-full object-cover" sizes="80px" widths={[240]} />
                     {isLast && (
                         <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white backdrop-blur-[2px]">
                             <span className="font-medium text-lg leading-none pt-1">+{hiddenCount}</span>
@@ -136,7 +138,7 @@ export default function ProductGallery({
                             if (current > 0) setCurrent(current - 1);
                         }
                     }}
-                    src={gallery[current]}
+                    {...mainImageProps}
                     alt={productName}
                     className="w-full h-full object-cover pointer-events-auto"
                 />
@@ -198,13 +200,12 @@ export default function ProductGallery({
                         </div>
                         <div className="max-w-4xl mx-auto px-6 pb-20 space-y-8 flex flex-col items-center">
                             {gallery.map((img, idx) => (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
+                                <StoreImage
                                     key={img + idx}
                                     src={img}
+                                    sizes="(max-width: 768px) 100vw, 768px"
                                     alt={`${productName} ${idx + 1}`}
                                     className="w-full max-w-3xl rounded-2xl border border-gray-100 shadow-sm"
-                                    loading="lazy"
                                 />
                             ))}
                         </div>

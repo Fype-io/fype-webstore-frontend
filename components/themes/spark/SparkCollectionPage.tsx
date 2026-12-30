@@ -203,6 +203,7 @@ export default function SparkCollectionPage({
                         <div className="mb-16">
                             <Slideshow
                                 settings={{ style: "Sleek", color: "#ffffff", padding_top: 0, padding_bottom: 0 }}
+                                priority
                                 slides={bannerSlides}
                             />
                         </div>
@@ -215,9 +216,10 @@ export default function SparkCollectionPage({
 
                     {displayProducts.length > 0 ? (
                         <div className={`gap-y-12 ${centeredRow(collectionPageColumns(settings.products_per_row), "1.5rem")}`}>
-                            {displayProducts.map((product) => (
+                            {displayProducts.map((product, index) => (
                                 <div key={product.productId} className={CENTERED_TILE}>
                                     <ProductCard
+                                        eager={index < 4}
                                         product={product}
                                         globalTax={globalTax}
                                         storeId={storeId}

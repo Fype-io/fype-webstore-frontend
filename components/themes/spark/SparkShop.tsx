@@ -199,6 +199,7 @@ export default function SparkShop({ initialConfig, shop, navItems, products, pag
                                     transition={{ delay: i * 0.05, duration: 0.5 }}
                                 >
                                     <ProductCard
+                                        eager={i < 4}
                                         product={product}
                                         globalTax={globalTax}
                                         storeId={shop.shopId}

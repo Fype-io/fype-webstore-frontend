@@ -4,6 +4,7 @@ import type { SparkColumnBlock, SparkMulticolumnSettings } from "../sparkConfig"
 import { sanitizeRichText } from "@/lib/sanitizeRichText";
 import { linkAttrs, resolveLink } from "../resolveLink";
 import { CENTERED_TILE, centeredRow, clampTileCount, multicolumnColumns } from "../tileLayout";
+import StoreImage from "@/components/shared/StoreImage";
 
 // How large the image sits in its round frame, in %: 100 (or unset) fills it, lower shows more of the image
 // (an icon that is cut off at 100), higher zooms in. Anything else falls back to 100.
@@ -48,9 +49,8 @@ export default function Multicolumn({ settings, blocks, isEditorPreview = false,
                             <>
                                 {block.settings.image_url && (
                                     <div className={`w-16 h-16 bg-gray-50 rounded-full mb-6 flex items-center justify-center border border-gray-100 shadow-sm overflow-hidden ${alignClass === "text-center" ? "mx-auto" : ""}`}>
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                            src={block.settings.image_url}
+                                        <StoreImage
+                                            src={block.settings.image_url} sizes="64px" widths={[240, 480]}
                                             alt=""
                                             className={
                                                 block.settings.image_url.includes("image/svg+xml")

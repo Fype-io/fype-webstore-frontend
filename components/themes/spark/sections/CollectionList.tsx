@@ -7,8 +7,11 @@ import { COLLECTION_LIST_DEFAULTS, type SparkCollectionListSettings } from "../s
 import { CENTERED_TILE, centeredRow, clampTileCount, collectionListColumns, safeHoverColor } from "../tileLayout";
 import type { CollectionSummary } from "@/types/storefront";
 import { linkAttrs, resolveLink } from "../resolveLink";
+import StoreImage from "@/components/shared/StoreImage";
 
 interface CollectionListProps {
+    /** The first section of the page: its picture is the first thing to load. */
+    priority?: boolean;
     settings: SparkCollectionListSettings;
     storeId: string;
     // SSR-fetched by HomePage.tsx for the collections the page was rendered
@@ -41,7 +44,7 @@ function placeholderCollections(count: number): CollectionSummary[] {
 // the real /collections/[slug] page. At most `collections_to_show` tiles are
 // drawn; when there are more, a "View all" button leads on to the rest (the
 // Collections page, filtered to the group for a group source).
-export default function CollectionList({ settings, storeId, initialCollections = [], isEditorPreview = false }: CollectionListProps) {
+export default function CollectionList({ priority = false, settings, storeId, initialCollections = [], isEditorPreview = false }: CollectionListProps) {
     const limit = clampTileCount(settings.collections_to_show, 2, 12, COLLECTION_LIST_DEFAULTS.collections_to_show);
     const isGroup = settings.source === "group";
     const groupId = settings.collection_group_id ?? "";
@@ -129,7 +132,7 @@ export default function CollectionList({ settings, storeId, initialCollections =
                 )}
             </div>
             <div className={`gap-y-12 ${centeredRow(collectionListColumns(settings.columns_on_desktop), "1.5rem")}`}>
-                {displayCollections.map((collection) => (
+                {displayCollections.map((collection, index) => (
                     <Link
                         key={collection._id}
                         href={isPlaceholder ? "#" : `/collections/${collection.slug}`}
@@ -138,9 +141,8 @@ export default function CollectionList({ settings, storeId, initialCollections =
                         style={{ "--spark-name-hover": hoverColor } as React.CSSProperties}
                     >
                         <div className={`aspect-square bg-gray-50 border border-gray-100 rounded-xl overflow-hidden relative isolate ${showName ? "mb-5" : ""}`}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                                src={collection.thumbnailUrl || PLACEHOLDER_IMAGE}
+                            <StoreImage
+                                src={collection.thumbnailUrl || PLACEHOLDER_IMAGE} sizes="(max-width: 767px) 50vw, 25vw" eager={priority && index < 4}
                                 alt={collection.name}
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
                             />

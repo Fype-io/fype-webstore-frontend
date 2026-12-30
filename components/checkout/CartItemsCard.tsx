@@ -4,6 +4,7 @@ import type { CartItem } from "@/redux/slices/userSlice";
 import { variantLabel } from "./checkoutUtils";
 import { Minus, Plus, ShoppingCart, Trash2, ChevronUp } from "lucide-react";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
+import StoreImage from "@/components/shared/StoreImage";
 
 interface CartItemsCardProps {
     items: CartItem[];
@@ -67,8 +68,7 @@ export default function CartItemsCard({
                         return (
                             <div key={item._id} className="flex gap-3.5 sm:gap-4 items-start">
                                 <div className="w-16 h-16 sm:w-24 sm:h-24 md:w-36 md:h-36 bg-gray-100 rounded-xl overflow-hidden shrink-0 border border-gray-100">
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={item.image || "/placeholder-product.png"} alt={item.name} className="w-full h-full object-cover" />
+                                    <StoreImage src={item.image || "/placeholder-product.png"} sizes="144px" widths={[240, 480]} alt={item.name} className="w-full h-full object-cover" />
                                 </div>
                                 <div className="flex-1 flex flex-col gap-1 sm:gap-1.5">
                                     <div className="flex justify-between items-start gap-2">

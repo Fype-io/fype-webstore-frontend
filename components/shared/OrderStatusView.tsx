@@ -9,6 +9,7 @@ import { useStoreDate } from "@/components/shared/StoreDate";
 import { orderStatusLabel, trackingProgress, TRACKING_STEPS } from "@/lib/order-status";
 import type { OrderStatusSummary } from "@/lib/storefront-api";
 import { useAppSelector } from "@/redux/hooks";
+import StoreImage from "@/components/shared/StoreImage";
 
 const CARD = "rounded-2xl border border-gray-200 bg-white p-5 md:p-6";
 
@@ -83,7 +84,7 @@ export default function OrderStatusView({ order, storeId, shopName }: { order: O
                             <li key={i} className="flex items-center gap-4">
                                 <span className="h-16 w-14 shrink-0 overflow-hidden rounded-md border border-gray-200 bg-gray-100">
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    {item.image && <img src={item.image} alt="" className="h-full w-full object-cover" />}
+                                    {item.image && <StoreImage src={item.image} sizes="56px" widths={[240]} alt="" className="h-full w-full object-cover" />}
                                 </span>
                                 <span className="min-w-0">
                                     <span className="block text-sm font-medium">{item.name}</span>

@@ -2,6 +2,7 @@ import { defineCloudflareConfig } from "@opennextjs/cloudflare";
 import r2IncrementalCache from "@opennextjs/cloudflare/overrides/incremental-cache/r2-incremental-cache";
 import { withRegionalCache } from "@opennextjs/cloudflare/overrides/incremental-cache/regional-cache";
 import { withMaxAge } from "./lib/cache/max-age-incremental-cache";
+import { withTiming } from "./lib/cache/timed-incremental-cache";
 
 // Next's fetch Data Cache (the `revalidate` windows in lib/storefront-api.ts),
 // stored in R2 (binding NEXT_INC_CACHE_R2_BUCKET in wrangler.jsonc) with the
@@ -20,10 +21,14 @@ import { withMaxAge } from "./lib/cache/max-age-incremental-cache";
 // - withMaxAge outermost, so the 10-minute cap covers regional hits too.
 // - An R2 failure is logged and treated as a miss: the page fetches from the API.
 export default defineCloudflareConfig({
+    // withTiming: "r2" times the R2 store alone, "cache" the whole lookup (Cache API, then R2).
     incrementalCache: withMaxAge(
-        withRegionalCache(r2IncrementalCache, {
-            mode: "long-lived",
-            bypassTagCacheOnCacheHit: true,
-        })
+        withTiming(
+            withRegionalCache(withTiming(r2IncrementalCache, "r2"), {
+                mode: "long-lived",
+                bypassTagCacheOnCacheHit: true,
+            }),
+            "cache"
+        )
     ),
 });

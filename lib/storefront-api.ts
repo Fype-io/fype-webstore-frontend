@@ -16,6 +16,7 @@ import type {
     ThemeCustomization,
     VariantOptions,
 } from "@/types/storefront";
+import { timedFetch } from "@/lib/timed-fetch";
 
 export { getApiBaseUrl };
 
@@ -54,7 +55,7 @@ class RequestFailed extends Error {
 // request only, so data is exactly as fresh as before and nothing is shared
 // between requests or stores. The results are shared objects: don't mutate them.
 async function fetchJsonUncached<T>(url: string, revalidateSeconds: number = REVALIDATE_SECONDS): Promise<T> {
-    const res = await fetch(url, {
+    const res = await timedFetch(url, {
         headers: { "Content-Type": "application/json" },
         next: { revalidate: revalidateSeconds },
     });
@@ -68,7 +69,7 @@ async function getShopByDomainUncached(apiBaseUrl: string, domain: string): Prom
     try {
         // Publish state is a live access control bit — do not serve a 5-minute
         // cached "store is live" after the merchant switches to development.
-        const res = await fetch(
+        const res = await timedFetch(
             `${apiBaseUrl}/commerce/shops/by-domain?domain=${encodeURIComponent(domain)}`,
             { headers: { "Content-Type": "application/json" }, cache: "no-store" }
         );
@@ -89,7 +90,7 @@ async function getThemeUncached(apiBaseUrl: string, storeId: string): Promise<Th
         // Theme edits must be visible immediately in the storefront/editor
         // preview. Using the shared ISR helper here could serve the previous
         // theme for up to 60 seconds after a successful save.
-        const res = await fetch(
+        const res = await timedFetch(
             `${apiBaseUrl}/commerce/stores/${storeId}/theme/storefront`,
             { headers: { "Content-Type": "application/json" }, cache: "no-store" }
         );

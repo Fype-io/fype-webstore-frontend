@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getApiBaseUrl } from "@/lib/api-base-url";
+import { timedFetch } from "@/lib/timed-fetch";
 
 export type TenantInfo = {
     shopId: string;
@@ -35,7 +36,7 @@ type ApiResult = { kind: "found"; tenant: TenantInfo } | { kind: "not_found" } |
 async function fetchTenantFromApi(domain: string, apiBaseUrl: string): Promise<ApiResult> {
     let res: Response;
     try {
-        res = await fetch(`${apiBaseUrl}/commerce/shops/by-domain?domain=${encodeURIComponent(domain)}`, {
+        res = await timedFetch(`${apiBaseUrl}/commerce/shops/by-domain?domain=${encodeURIComponent(domain)}`, {
             headers: { "Content-Type": "application/json" },
             cache: "no-store",
             signal: AbortSignal.timeout(API_TIMEOUT_MS),

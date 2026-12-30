@@ -14,6 +14,7 @@ import {
 } from "@/redux/slices/userSlice";
 import { cartTotalCount } from "./SparkCartContext";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
+import StoreImage from "@/components/shared/StoreImage";
 
 interface CartDrawerProps {
     storeId: string;
@@ -121,8 +122,7 @@ export default function CartDrawer({ storeId, isOpen, onClose }: CartDrawerProps
                                 items.map((item) => (
                                     <div key={item._id ?? `${item.productId}-${item.variantId ?? ""}`} className="flex gap-3 sm:gap-4 min-w-0">
                                         <div className="w-16 sm:w-24 aspect-square bg-gray-50 rounded-lg overflow-hidden border border-gray-100 shrink-0">
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img src={item.image || "/placeholder-product.png"} alt={item.name} className="w-full h-full object-cover" />
+                                            <StoreImage src={item.image || "/placeholder-product.png"} sizes="96px" widths={[240]} alt={item.name} className="w-full h-full object-cover" />
                                         </div>
                                         <div className="flex-1 min-w-0 flex flex-col justify-between py-1">
                                             <div className="min-w-0">

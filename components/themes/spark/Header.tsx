@@ -12,6 +12,7 @@ import AuthModal from "@/components/shared/AuthModal";
 import { getCurrentStoreId } from "@/lib/client-store-context";
 import { sanitizeRichText } from "@/lib/sanitizeRichText";
 import { resolveLink } from "./resolveLink";
+import StoreImage from "@/components/shared/StoreImage";
 
 interface SparkHeaderProps {
     header: SparkHeaderSettings;
@@ -194,8 +195,7 @@ export default function Header({
         <Link href="/" className="flex items-center gap-2 sm:gap-3 min-w-0">
             {(logoType === "Logo Image" || logoType === "Text + Logo Image") && shownLogoUrl && (
                 <span className="flex items-center shrink-0 overflow-hidden max-w-[36vw] sm:max-w-none" style={{ width: `${shownLogoWidth}px` }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element -- store-uploaded logo, arbitrary remote origin not worth a next/image remotePatterns entry */}
-                    <img src={shownLogoUrl} className="w-full h-auto max-h-10 sm:max-h-12 object-contain" alt={logoText || "Logo"} />
+                    <StoreImage src={shownLogoUrl} sizes={`${shownLogoWidth}px`} widths={[240, 480]} eager className="w-full h-auto max-h-10 sm:max-h-12 object-contain" alt={logoText || "Logo"} />
                 </span>
             )}
             {(logoType === "Text Only" || logoType === "Text + Logo Image") && (

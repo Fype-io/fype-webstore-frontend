@@ -5,9 +5,13 @@ import { AnimatePresence, motion } from "motion/react";
 import type { SparkSlideBlock, SparkSlideshowSettings } from "../sparkConfig";
 import { sanitizeRichText } from "@/lib/sanitizeRichText";
 import { resolveLink } from "../resolveLink";
-import { MOBILE_IMAGE_MEDIA, toSrcSetUrl, useMobileMediaFlips } from "../mobileImage";
+import { useMobileMediaFlips } from "../mobileImage";
+import StoreImage from "@/components/shared/StoreImage";
+import BannerImage from "./BannerImage";
 
 interface SlideshowProps {
+    /** The first section of the page: its picture is the first thing to load. */
+    priority?: boolean;
     settings: SparkSlideshowSettings;
     slides: SparkSlideBlock[];
     // Editor-preview-only: lets the merchant click the current slide
@@ -25,7 +29,7 @@ interface SlideshowProps {
 // own `isSleek` branching. Autoplay is a flat 4s interval, matching the
 // reference (unlike Banner Slide's 5s — the reference itself uses different
 // intervals for these two carousels).
-export default function Slideshow({ settings, slides, isEditorPreview = false, activeSlideId = null, onSlideClick }: SlideshowProps) {
+export default function Slideshow({ priority = false, settings, slides, isEditorPreview = false, activeSlideId = null, onSlideClick }: SlideshowProps) {
     const [currentIndex, setCurrentIndex] = useState(0);
     const mobileMediaFlips = useMobileMediaFlips();
 
@@ -71,7 +75,8 @@ export default function Slideshow({ settings, slides, isEditorPreview = false, a
                         : undefined
                 }
             >
-                <AnimatePresence>
+                {/* The first slide of the page is shown at once, not faded in after the scripts load. */}
+                <AnimatePresence initial={!priority}>
                     <motion.div
                         key={slide.id}
                         initial={{ opacity: 0 }}
@@ -81,19 +86,22 @@ export default function Slideshow({ settings, slides, isEditorPreview = false, a
                         className={`absolute inset-0 w-full h-full ${isEditorPreview ? "cursor-pointer" : ""}`}
                     >
                         {s.image_url ? (
-                            // <picture> so each device downloads only its own image; keyed so a changed image or a
-                            // breakpoint crossing remounts it (see useMobileMediaFlips). `contents` keeps the <img>
-                            // positioned against the slide, as before.
-                            <picture className="contents" key={`${s.image_url}\n${s.mobile_image_url ?? ""}\n${mobileMediaFlips}`}>
-                                {s.mobile_image_url && <source media={MOBILE_IMAGE_MEDIA} srcSet={toSrcSetUrl(s.mobile_image_url)} />}
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={s.image_url} alt={s.heading || "Slide"} className="absolute inset-0 w-full h-full object-cover object-center" />
-                            </picture>
+                            // Remounted when a picture or the breakpoint changes (see useMobileMediaFlips).
+                            <BannerImage
+                                key={`${s.image_url}
+${s.mobile_image_url ?? ""}
+${mobileMediaFlips}`}
+                                pictureClassName="contents"
+                                src={s.image_url}
+                                mobileSrc={s.mobile_image_url}
+                                priority={priority}
+                                alt={s.heading || "Slide"}
+                                className="absolute inset-0 w-full h-full object-cover object-center"
+                            />
                         ) : (
                             // Mobile image only: phones show it, wider screens keep the no-image look.
                             s.mobile_image_url && (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={s.mobile_image_url} alt={s.heading || "Slide"} className="md:hidden absolute inset-0 w-full h-full object-cover object-center" />
+                                <StoreImage priority={priority} sizes="200vw" src={s.mobile_image_url} alt={s.heading || "Slide"} className="md:hidden absolute inset-0 w-full h-full object-cover object-center" />
                             )
                         )}
                         <div

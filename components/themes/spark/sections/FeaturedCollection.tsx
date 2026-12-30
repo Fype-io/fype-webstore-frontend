@@ -13,8 +13,11 @@ import type { CollectionSummary, StorefrontProduct, TaxSettings } from "@/types/
 import { useSparkCart } from "../SparkCartContext";
 import { useStoreCurrency } from "@/components/shared/StoreCurrency";
 import { productHref } from "@/lib/product-url";
+import StoreImage from "@/components/shared/StoreImage";
 
 interface FeaturedCollectionProps {
+    /** The first section of the page: its picture is the first thing to load. */
+    priority?: boolean;
     settings: SparkFeaturedCollectionSettings;
     storeId: string;
     globalTax?: TaxSettings;
@@ -57,6 +60,7 @@ function placeholderProducts(count: number): StorefrontProduct[] {
 }
 
 interface FeaturedProductCardProps {
+    eager?: boolean;
     product: StorefrontProduct;
     storeId: string;
     globalTax?: TaxSettings;
@@ -76,7 +80,7 @@ interface FeaturedProductCardProps {
 // auth-vs-guest dispatch pattern. Variant products skip Quick Add entirely
 // (no variant picker in a grid card) and just link through to the PDP like
 // the rest of the card already does.
-function FeaturedProductCard({ product, storeId, globalTax, disableQuickAdd }: FeaturedProductCardProps) {
+function FeaturedProductCard({ eager, product, storeId, globalTax, disableQuickAdd }: FeaturedProductCardProps) {
     const { format } = useStoreCurrency();
     const dispatch = useAppDispatch();
     const { openCart } = useSparkCart();
@@ -113,9 +117,8 @@ function FeaturedProductCard({ product, storeId, globalTax, disableQuickAdd }: F
         <div className="group relative">
             <Link href={productHref(product)} className="block">
                 <div className="aspect-square bg-gray-50 border border-gray-100 rounded-xl overflow-hidden mb-5 relative isolate">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                        src={productImage}
+                    <StoreImage
+                        src={productImage} sizes="(max-width: 767px) 50vw, 25vw" eager={eager}
                         alt={product.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
                     />
@@ -175,7 +178,7 @@ function FeaturedProductCard({ product, storeId, globalTax, disableQuickAdd }: F
 // the reference's THEME_SCHEMA exactly) and no per-block canvas selection —
 // the whole section is one click target, handled by SparkHome's existing
 // sectionProps wrapper.
-export default function FeaturedCollection({
+export default function FeaturedCollection({ priority = false,
     settings,
     storeId,
     globalTax,
@@ -281,9 +284,10 @@ export default function FeaturedCollection({
                     )}
                 </div>
                 <div className={`${centeredRow(featuredCollectionColumns(settings.products_per_row), "1.5rem")} gap-y-8 md:gap-y-12`}>
-                    {displayProducts.map((product) => (
+                    {displayProducts.map((product, index) => (
                         <div key={product.productId} className={CENTERED_TILE}>
                             <FeaturedProductCard
+                                eager={priority && index < 4}
                                 product={product}
                                 storeId={storeId}
                                 globalTax={globalTax}

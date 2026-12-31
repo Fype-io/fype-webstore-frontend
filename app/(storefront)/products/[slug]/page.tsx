@@ -65,7 +65,7 @@ function placeholderProductDetail() {
     };
 }
 
-async function getSharedShopData() {
+async function getSharedShopData(slug: string) {
     const headersList = await headers();
     const domain = getRequestHost(headersList);
 
@@ -73,23 +73,24 @@ async function getSharedShopData() {
     const shop = await getShopByDomain(apiBaseUrl, domain);
     if (!shop) return null;
 
-    const [theme, navPages, footerPages, allPages] = await Promise.all([
+    const [theme, navPages, footerPages, allPages, fetched] = await Promise.all([
         getTheme(apiBaseUrl, shop.shopId),
         getPagesByLocation(apiBaseUrl, shop.shopId, "navigation"),
         getPagesByLocation(apiBaseUrl, shop.shopId, "footer"),
         getAllPages(apiBaseUrl, shop.shopId),
+        getProductDetails(apiBaseUrl, shop.shopId, slug),
     ]);
 
-    return { apiBaseUrl, shop, theme, navPages, footerPages, allPages };
+    return { apiBaseUrl, shop, theme, navPages, footerPages, allPages, fetched };
 }
 
 export async function generateMetadata({ params }: ProductDetailsPageProps): Promise<Metadata> {
     const { slug } = await params;
-    const data = await getSharedShopData();
+    const data = await getSharedShopData(slug);
     const storeName = data?.theme?.navbar?.title || data?.theme?.footer?.title || data?.shop?.shopName || "Store";
     if (!data) return { title: storeName };
 
-    const { product } = await getProductDetails(data.apiBaseUrl, data.shop.shopId, slug);
+    const { product } = data.fetched;
     if (!product) return { title: `Product Details - ${storeName}` };
 
     const title = `${product.name} - ${storeName}`;
@@ -117,12 +118,11 @@ export async function generateMetadata({ params }: ProductDetailsPageProps): Pro
 export default async function ProductDetailsPage({ params, searchParams }: ProductDetailsPageProps) {
     const { slug } = await params;
     const query = await searchParams;
-    const data = await getSharedShopData();
+    const data = await getSharedShopData(slug);
 
     if (!data || !data.theme) return <ShopNotFound />;
 
-    const { apiBaseUrl, shop, theme, navPages, footerPages, allPages } = data;
-    const fetched = await getProductDetails(apiBaseUrl, shop.shopId, slug);
+    const { shop, theme, navPages, footerPages, allPages, fetched } = data;
 
     // An id link (/products/PROD-xxx, made before slugs existed) or a differently-cased slug
     // goes to the product's slug URL for good, keeping the query string (?variant=, utm_...).

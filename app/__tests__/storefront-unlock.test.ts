@@ -8,13 +8,14 @@ vi.mock("@/lib/storefront-token-secret", () => ({ getStorefrontTokenSecret: vi.f
 import { POST } from "../api/storefront-unlock/route";
 import { getStorefrontTokenSecret } from "@/lib/storefront-token-secret";
 import { isValidUnlockCookie } from "@/lib/storefront-gate";
+import { verifyToken } from "@/lib/signed-token";
 
 const SECRET = "test-storefront-token-secret-0123456789abcdef";
 
-const unlockRequest = (password = "letmein") =>
+const unlockRequest = (password = "letmein", headers: Record<string, string> = {}) =>
     new NextRequest("https://mystore.fypestore.com/api/storefront-unlock", {
         method: "POST",
-        headers: { host: "mystore.fypestore.com", "content-type": "application/json" },
+        headers: { host: "mystore.fypestore.com", "content-type": "application/json", ...headers },
         body: JSON.stringify({ password }),
     });
 
@@ -59,6 +60,29 @@ describe("POST /api/storefront-unlock", () => {
         );
         const res = await POST(unlockRequest());
         expect(await res.json()).toEqual({ success: false, message: "Incorrect password" });
+    });
+
+    it("sends Commerce the shopper's address, signed and valid for a minute", async () => {
+        fetchMock.mockResolvedValue(new Response("{}", { status: 401 }));
+        await POST(unlockRequest("x", { "cf-connecting-ip": "203.0.113.7", "x-storefront-visitor": "made-up" }));
+        const token = fetchMock.mock.calls[0]![1].headers["x-storefront-visitor"];
+        const claims = await verifyToken(token, SECRET);
+        expect(claims).toMatchObject({ typ: "storefront_visitor", ip: "203.0.113.7" });
+        expect(claims!.exp - Date.now() / 1000).toBeLessThanOrEqual(60);
+
+        await POST(unlockRequest("x", { "x-storefront-visitor": "made-up" }));
+        expect(fetchMock.mock.calls[1]![1].headers).not.toHaveProperty("x-storefront-visitor");
+    });
+
+    it("too many tries: a 429 that says how long to wait", async () => {
+        const message = "Too many tries. Please try again in 15 minutes.";
+        fetchMock.mockResolvedValue(
+            new Response(JSON.stringify({ success: false, code: "RATE_LIMITED", message, data: { retryAfter: 890 } }), { status: 429 })
+        );
+        const res = await POST(unlockRequest());
+        expect(res.status).toBe(429);
+        expect(await res.json()).toEqual({ success: false, message });
+        expect(res.cookies.get("sf_storefront_unlocked")).toBeUndefined();
     });
 
     it("a backend fault never shows its own text", async () => {

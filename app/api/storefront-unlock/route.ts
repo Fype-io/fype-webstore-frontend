@@ -4,6 +4,7 @@ import { STOREFRONT_UNLOCK_COOKIE, signUnlockCookie } from "@/lib/storefront-gat
 import { getStorefrontTokenSecret } from "@/lib/storefront-token-secret";
 import { getRequestHost } from "@/lib/request-host";
 import { shopperErrorMessage } from "@/lib/shopper-error";
+import { visitorHeader } from "@/lib/visitor-token";
 
 const UNLOCK_UNAVAILABLE = "This store can't be opened right now. Please try again later.";
 
@@ -32,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     const res = await fetch(`${apiBaseUrl}/commerce/shops/unlock-storefront`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await visitorHeader(request.headers, secret)) },
         body: JSON.stringify({ domain, password }),
     });
 
@@ -47,7 +48,7 @@ export async function POST(request: NextRequest) {
         const fallback = res.status >= 500 ? UNLOCK_UNAVAILABLE : "Incorrect password";
         return NextResponse.json(
             { success: false, message: shopperErrorMessage(res.status, json, fallback) },
-            { status: res.status === 401 ? 401 : res.status === 404 ? 404 : 400 }
+            { status: [401, 404, 429].includes(res.status) ? res.status : 400 }
         );
     }
 

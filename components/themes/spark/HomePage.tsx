@@ -63,15 +63,13 @@ export default async function HomePage({ shop, navPages, themeConfig }: HomePage
         await Promise.all([
             ...featuredCollectionInstances.map(async (instance) => {
                 if (instance.type !== "featured_collection") return;
-                const featured = await getCollectionProductsWithTotal(
-                    apiBaseUrl,
-                    shop.shopId,
-                    instance.settings.collection_id,
-                    instance.settings.products_to_show
-                );
+                const [featured, collection] = await Promise.all([
+                    getCollectionProductsWithTotal(apiBaseUrl, shop.shopId, instance.settings.collection_id, instance.settings.products_to_show),
+                    getCollectionById(apiBaseUrl, shop.shopId, instance.settings.collection_id),
+                ]);
                 initialFeaturedCollectionProducts[instance.id] = featured.products;
                 initialFeaturedCollectionTotals[instance.id] = featured.total;
-                initialFeaturedCollections[instance.id] = await getCollectionById(apiBaseUrl, shop.shopId, instance.settings.collection_id);
+                initialFeaturedCollections[instance.id] = collection;
             }),
             ...featuredProductInstances.map(async (instance) => {
                 if (instance.type !== "featured_product") return;

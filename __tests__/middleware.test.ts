@@ -15,6 +15,7 @@ import { resolveTenant } from "@/lib/tenant";
 import { getStorefrontTokenSecret } from "@/lib/storefront-token-secret";
 import { signToken } from "@/lib/signed-token";
 import { signUnlockCookie } from "@/lib/storefront-gate";
+import { readShopHeader } from "@/lib/shop-header";
 
 const mockResolveTenant = vi.mocked(resolveTenant);
 const mockSecret = vi.mocked(getStorefrontTokenSecret);
@@ -369,5 +370,41 @@ describe("middleware", () => {
             expect(res.headers.get("content-security-policy")).toBeNull();
             expect(res.headers.get("set-cookie")).toBeNull();
         });
+    });
+});
+
+describe("middleware: handing the store to the page", () => {
+    const shop = { shopId: "STORE-1", shopName: "My store", isPublished: true };
+    const passedOn = (res: Response) => res.headers.get("x-middleware-request-x-sf-shop");
+    const found = (withShop: boolean) =>
+        mockResolveTenant.mockResolvedValue({
+            status: "found",
+            tenant: { shopId: "STORE-1", storeDomain: "mystore.fypestore.com", themeId: "spark", isPublished: true },
+            ...(withShop ? { shop: shop as never } : {}),
+        });
+    const visit = (headers: Record<string, string> = {}) =>
+        middleware(requestFor("https://mystore.fypestore.com/", "mystore.fypestore.com", headers));
+
+    beforeEach(() => {
+        mockResolveTenant.mockReset();
+        mockSecret.mockReset();
+        mockSecret.mockResolvedValue(SECRET);
+    });
+
+    it("signs the looked-up store for this host, over whatever the visitor sent", async () => {
+        found(true);
+        const value = passedOn(await visit({ "x-sf-shop": "made-up" }))!;
+        expect(await readShopHeader(value, "mystore.fypestore.com", SECRET)).toEqual(shop);
+    });
+
+    it.each([
+        ["the answer came from KV", false, SECRET],
+        ["there is no secret", true, null],
+    ])("passes nothing on, and drops the visitor's copy, when %s", async (_name, withShop, secret) => {
+        found(withShop);
+        mockSecret.mockResolvedValue(secret);
+        const res = await visit({ "x-sf-shop": "made-up" });
+        expect(passedOn(res)).toBeNull();
+        expect(res.headers.get("x-middleware-override-headers")).not.toContain("x-sf-shop");
     });
 });

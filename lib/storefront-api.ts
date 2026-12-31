@@ -17,6 +17,9 @@ import type {
     VariantOptions,
 } from "@/types/storefront";
 import { timedFetch } from "@/lib/timed-fetch";
+import { headers } from "next/headers";
+import { SHOP_HEADER, readShopHeader } from "@/lib/shop-header";
+import { getStorefrontTokenSecret } from "@/lib/storefront-token-secret";
 
 export { getApiBaseUrl };
 
@@ -65,7 +68,21 @@ async function fetchJsonUncached<T>(url: string, revalidateSeconds: number = REV
 
 const fetchJson = cache(fetchJsonUncached) as typeof fetchJsonUncached;
 
+// The middleware's lookup of this same request, when it could pass it on.
+async function shopFromMiddleware(domain: string): Promise<ShopIdentity | null> {
+    try {
+        const token = (await headers()).get(SHOP_HEADER);
+        if (!token) return null;
+        const secret = await getStorefrontTokenSecret();
+        return secret ? await readShopHeader(token, domain, secret) : null;
+    } catch {
+        return null;
+    }
+}
+
 async function getShopByDomainUncached(apiBaseUrl: string, domain: string): Promise<ShopIdentity | null> {
+    const passedOn = await shopFromMiddleware(domain);
+    if (passedOn) return passedOn;
     try {
         // Publish state is a live access control bit — do not serve a 5-minute
         // cached "store is live" after the merchant switches to development.

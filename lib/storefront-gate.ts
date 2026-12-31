@@ -1,4 +1,5 @@
 import { signToken, verifyToken } from "@/lib/signed-token";
+import { SHOP_HEADER } from "@/lib/shop-header";
 
 // Signed (see lib/signed-token.ts) - it used to hold the bare shop id, which
 // anyone could set by hand to skip the password page. An old unsigned value
@@ -28,6 +29,7 @@ export const INTERNAL_REQUEST_HEADERS = [
     "x-editor-preview",
     PREVIEW_TOKEN_HEADER,
     NO_TAGS_HEADER,
+    SHOP_HEADER,
 ] as const;
 
 async function tokenFor(token: string | null | undefined, type: string, shopId: string, secret: string | null) {

@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { getApiBaseUrl } from "@/lib/api-base-url";
 import { timedFetch } from "@/lib/timed-fetch";
+import type { ShopIdentity } from "@/types/storefront";
 
 export type TenantInfo = {
     shopId: string;
@@ -13,7 +14,8 @@ export type TenantInfo = {
 // not_found: the API says no store owns this host - never answered from KV.
 // unavailable: the API couldn't answer and KV has nothing either.
 export type TenantLookup =
-    | { status: "found"; tenant: TenantInfo }
+    // shop: the API's own answer, absent when the answer came from KV.
+    | { status: "found"; tenant: TenantInfo; shop?: ShopIdentity }
     | { status: "not_found" }
     | { status: "unavailable" };
 
@@ -31,7 +33,7 @@ const REWRITE_AFTER_MS = 23 * 60 * 60 * 1000;
 const UNPUBLISHED_REWRITE_AFTER_MS = 60 * 1000;
 const MAX_REMEMBERED_TENANTS = 500;
 
-type ApiResult = { kind: "found"; tenant: TenantInfo } | { kind: "not_found" } | { kind: "error" };
+type ApiResult = { kind: "found"; tenant: TenantInfo; shop?: ShopIdentity } | { kind: "not_found" } | { kind: "error" };
 
 async function fetchTenantFromApi(domain: string, apiBaseUrl: string): Promise<ApiResult> {
     let res: Response;
@@ -65,6 +67,8 @@ async function fetchTenantFromApi(domain: string, apiBaseUrl: string): Promise<A
 
     return {
         kind: "found",
+        // Only the shape the pages read themselves (data.shop) is passed on to them.
+        shop: json.data?.shop?.shopId ? (json.data.shop as ShopIdentity) : undefined,
         tenant: {
             shopId: shop.shopId,
             storeDomain: domain,
@@ -225,7 +229,7 @@ export async function resolveTenant(domain: string): Promise<TenantLookup> {
         const result = await fetchTenantFromApi(domain, apiBaseUrl);
         if (result.kind === "found") {
             await syncTenantCache(domain, result.tenant);
-            return { status: "found", tenant: result.tenant };
+            return { status: "found", tenant: result.tenant, shop: result.shop };
         }
         if (result.kind === "not_found") {
             await forgetTenantCache(domain);

@@ -66,7 +66,7 @@ describe("resolveTenant", () => {
         const result = await resolveTenant(DOMAIN);
         await flush();
 
-        expect(result).toEqual({ status: "found", tenant: STORE_1 });
+        expect(result).toEqual({ status: "found", tenant: STORE_1, shop: expect.objectContaining({ shopId: "STORE-1" }) });
         expect(ctx.waitUntil).toHaveBeenCalledTimes(1);
         expect(kv.put).toHaveBeenCalledWith(`tenant:${DOMAIN}`, JSON.stringify(STORE_1), {
             expirationTtl: TTL,
@@ -239,7 +239,7 @@ describe("resolveTenant", () => {
         kv.put.mockRejectedValueOnce(new Error("KV 429"));
         fetchMock.mockImplementation(async () => shopResponse({ shopId: "STORE-1" }));
 
-        expect(await resolveTenant(DOMAIN)).toEqual({ status: "found", tenant: STORE_1 });
+        expect(await resolveTenant(DOMAIN)).toEqual({ status: "found", tenant: STORE_1, shop: expect.objectContaining({ shopId: "STORE-1" }) });
         await flush();
         await resolveTenant(DOMAIN);
         await flush();
@@ -251,7 +251,7 @@ describe("resolveTenant", () => {
         kv.getWithMetadata.mockRejectedValue(new Error("KV read limit"));
         fetchMock.mockResolvedValue(shopResponse({ shopId: "STORE-1" }));
 
-        expect(await resolveTenant(DOMAIN)).toEqual({ status: "found", tenant: STORE_1 });
+        expect(await resolveTenant(DOMAIN)).toEqual({ status: "found", tenant: STORE_1, shop: expect.objectContaining({ shopId: "STORE-1" }) });
         await flush();
 
         expect(kv.put).not.toHaveBeenCalled();
@@ -261,7 +261,7 @@ describe("resolveTenant", () => {
         kv.put.mockReturnValue(new Promise(() => {}));
         fetchMock.mockResolvedValue(shopResponse({ shopId: "STORE-1" }));
 
-        expect(await resolveTenant(DOMAIN)).toEqual({ status: "found", tenant: STORE_1 });
+        expect(await resolveTenant(DOMAIN)).toEqual({ status: "found", tenant: STORE_1, shop: expect.objectContaining({ shopId: "STORE-1" }) });
         expect(ctx.waitUntil).toHaveBeenCalledTimes(1);
         backgroundTasks.length = 0;
     });

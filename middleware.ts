@@ -13,6 +13,7 @@ import {
 import { getEditorAdminOrigins, previewSecurityHeaders } from "@/lib/editor-admin-origins";
 import { getStorefrontTokenSecret } from "@/lib/storefront-token-secret";
 import { getRequestHost } from "@/lib/request-host";
+import { SHOP_HEADER, signShopHeader } from "@/lib/shop-header";
 
 // Paths that are never password-gated. The theme customizer's iframe gets past
 // the gate with a signed preview token (see lib/storefront-gate.ts), not with
@@ -103,7 +104,13 @@ export async function middleware(request: NextRequest) {
     const previewToken = queryPreviewToken || request.cookies.get(EDITOR_PREVIEW_COOKIE)?.value;
     if (previewToken) requestHeaders.set(PREVIEW_TOKEN_HEADER, previewToken);
 
-    const secret = tenant && (previewToken || tenant.isPublished === false) ? await getStorefrontTokenSecret() : null;
+    const secret = tenant ? await getStorefrontTokenSecret() : null;
+
+    // The store as just looked up, so the page doesn't ask for it again (lib/shop-header.ts).
+    if (lookup.status === "found" && lookup.shop && secret) {
+        const signed = await signShopHeader(domain, lookup.shop, secret);
+        if (signed) requestHeaders.set(SHOP_HEADER, signed);
+    }
 
     if (tenant && tenant.isPublished === false && !skipPasswordGate(request.nextUrl.pathname)) {
         const allowed = await hasStorefrontAccess(
